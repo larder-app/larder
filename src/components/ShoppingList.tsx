@@ -3,6 +3,7 @@ import type { PantryItem, PlanEntry, Recipe, Shopping } from '../lib/types'
 import { AISLES, aisleFor, buildGroceryList, pantryMatch, type GroceryItem } from '../lib/grocery'
 import { addDays, dayName } from '../lib/dates'
 import WeekNav from './WeekNav'
+import Icon from './Icon'
 
 type Props = {
   week: string
@@ -93,13 +94,23 @@ export default function ShoppingList(props: Props) {
   return (
     <div className="screen with-tabs">
       <header className="bar">
-        <h1>Shop</h1>
-        {left > 0 && (
-          <button className="ghost" onClick={share}>
-            Share
+        <span />
+        <span className="bar-label">Shopping list</span>
+        {left > 0 ? (
+          <button className="round" onClick={share} aria-label="Share list">
+            <Icon name="share" />
           </button>
+        ) : (
+          <span className="round-spacer" />
         )}
       </header>
+      <div className="hero-title">
+        <h1>
+          Shop smart,
+          <br />
+          <em>waste less</em>
+        </h1>
+      </div>
 
       <WeekNav
         week={week}

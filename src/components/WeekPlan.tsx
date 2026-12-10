@@ -1,6 +1,7 @@
 import { MEALS, type PlanEntry, type Recipe } from '../lib/types'
 import { addDays, dayName, shortDate, todayKey, weekDays } from '../lib/dates'
 import WeekNav from './WeekNav'
+import Icon from './Icon'
 
 type Props = {
   week: string
@@ -25,9 +26,23 @@ export default function WeekPlan({ week, plan, recipes, onWeekChange, onAdd, onO
 
   return (
     <div className="screen with-tabs">
-      <header className="bar">
-        <h1>Plan</h1>
-      </header>
+      <div className="hero-title">
+        <h1>
+          Plan smart,
+          <br />
+          <em>eat well</em>
+        </h1>
+      </div>
+
+      <button className="feature-card" onClick={onPlanWeek}>
+        <span className="feature-text">
+          <span className="feature-title">Plan my week</span>
+          <span className="feature-sub">Answer a few questions, pick from recipe ideas</span>
+        </span>
+        <span className="round lime">
+          <Icon name="sparkle" />
+        </span>
+      </button>
 
       <WeekNav
         week={week}
@@ -35,9 +50,6 @@ export default function WeekPlan({ week, plan, recipes, onWeekChange, onAdd, onO
         subtitle={recipeCount === 0 ? 'Nothing planned yet' : `${recipeCount} ${recipeCount === 1 ? 'meal' : 'meals'} planned`}
       />
 
-      <button className="primary block plan-week-btn" onClick={onPlanWeek}>
-        ✨ Plan my week
-      </button>
 
       {inWeek.length === 0 && lastWeekCount > 0 && (
         <button className="ghost block" onClick={onRepeatLastWeek}>

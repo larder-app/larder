@@ -4,6 +4,7 @@ import type { Idea } from '../lib/ideas'
 import { BADGES, recipeBadges, type Badge } from '../lib/badges'
 import IdeaBadges from './IdeaBadges'
 import OnlineSearch from './OnlineSearch'
+import Icon from './Icon'
 
 type Props = {
   recipes: Recipe[]
@@ -42,16 +43,18 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
   return (
     <div className="screen with-tabs">
       <header className="bar">
-        <h1>Recipes</h1>
-        <div className="bar-actions">
-          <button className="ghost" onClick={onBackup} aria-label="Settings">
-            Settings
-          </button>
-          <button className="primary" onClick={onAdd}>
-            + Add
-          </button>
-        </div>
+        <button className="round" onClick={onBackup} aria-label="Settings">
+          <Icon name="gear" />
+        </button>
+        <span className="bar-label">Recipes</span>
+        <button className="round lime" onClick={onAdd} aria-label="Add a recipe">
+          <Icon name="plus" />
+        </button>
       </header>
+      <div className="hero-title">
+        <h1>Your recipe box</h1>
+        <p>{recipes.length === 1 ? '1 recipe' : `${recipes.length} recipes`} saved</p>
+      </div>
 
       <input
         className="search"
@@ -92,32 +95,54 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
       ) : (
         <ul className="cards">
           {shown.map((r) => (
-            <li key={r.id} className="card" onClick={() => onOpen(r.id)}>
-              {r.imageUrl && <img className="thumb" src={r.imageUrl} alt="" loading="lazy" />}
-              <div className="card-main">
-                <span className="card-title">{r.title}</span>
-                <span className="muted small">
-                  {[
-                    r.minutes ? `${r.minutes} min` : null,
-                    r.servings ? `serves ${r.servings}` : null,
-                    r.ingredients.length ? `${r.ingredients.length} ingredients` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-                <IdeaBadges badges={recipeBadges(r)} />
-              </div>
-              <button
-                className={`star ${r.favorite ? 'on' : ''}`}
-                aria-label={r.favorite ? 'Remove from favourites' : 'Add to favourites'}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onToggleFavorite(r.id)
-                }}
-              >
-                {r.favorite ? '★' : '☆'}
-              </button>
-            </li>
+            r.imageUrl ? (
+              <li key={r.id} className="photo-card" onClick={() => onOpen(r.id)}>
+                <img src={r.imageUrl} alt="" loading="lazy" />
+                <button
+                  className={`photo-star ${r.favorite ? 'on' : ''}`}
+                  aria-label={r.favorite ? 'Remove from favourites' : 'Add to favourites'}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onToggleFavorite(r.id)
+                  }}
+                >
+                  {r.favorite ? '★' : '☆'}
+                </button>
+                <div className="photo-text">
+                  <span className="photo-title">{r.title}</span>
+                  <span className="photo-sub">
+                    {[r.minutes ? `${r.minutes} min` : null, ...recipeBadges(r)].filter(Boolean).join(' · ')}
+                  </span>
+                </div>
+              </li>
+            ) : (
+              <li key={r.id} className="card" onClick={() => onOpen(r.id)}>
+                {r.imageUrl && <img className="thumb" src={r.imageUrl} alt="" loading="lazy" />}
+                <div className="card-main">
+                  <span className="card-title">{r.title}</span>
+                  <span className="muted small">
+                    {[
+                      r.minutes ? `${r.minutes} min` : null,
+                      r.servings ? `serves ${r.servings}` : null,
+                      r.ingredients.length ? `${r.ingredients.length} ingredients` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                  <IdeaBadges badges={recipeBadges(r)} />
+                </div>
+                <button
+                  className={`star ${r.favorite ? 'on' : ''}`}
+                  aria-label={r.favorite ? 'Remove from favourites' : 'Add to favourites'}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onToggleFavorite(r.id)
+                  }}
+                >
+                  {r.favorite ? '★' : '☆'}
+                </button>
+              </li>
+            )
           ))}
         </ul>
       )}

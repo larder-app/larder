@@ -49,9 +49,9 @@ export default function Pantry({ pantry, onAdd, onToggleLow, onRemove }: Props) 
 
   return (
     <div className="screen with-tabs">
-      <header className="bar">
-        <h1>Pantry</h1>
-      </header>
+      <div className="hero-title">
+        <h1>Your pantry</h1>
+      </div>
       <p className="muted small">
         Things you usually have at home. They're left off your shopping list. Tap <strong>Low</strong> when one runs out and
         it goes back on the list.

@@ -38,12 +38,21 @@ export default function RecipeView({ recipe: r, backLabel, onBack, onEdit, onTog
         </div>
       </header>
 
-      {r.imageUrl && <img className="hero" src={r.imageUrl} alt="" />}
-      <h1 className="recipe-title">{r.title}</h1>
+      {r.imageUrl ? (
+        <div className="recipe-hero">
+          <img src={r.imageUrl} alt="" />
+          <div className="photo-text">
+            <h1 className="photo-title big">{r.title}</h1>
+            <span className="photo-sub">{recipeBadges(r).join(' · ')}</span>
+          </div>
+        </div>
+      ) : (
+        <h1 className="recipe-title">{r.title}</h1>
+      )}
       <p className="muted">
         {[r.minutes ? `${r.minutes} min` : null, r.servings ? `Serves ${r.servings}` : null].filter(Boolean).join(' · ')}
       </p>
-      <IdeaBadges badges={recipeBadges(r)} />
+      {!r.imageUrl && <IdeaBadges badges={recipeBadges(r)} />}
       {r.nutrition && <p className="muted small nutrition">Per serving: {nutritionLine(r)}</p>}
       <button className="primary block" onClick={onAddToPlan}>
         📅 Add to plan
