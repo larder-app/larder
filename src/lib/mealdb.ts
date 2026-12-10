@@ -166,7 +166,7 @@ export const defaultAnswers = (dinners: number): WeekAnswers => ({
   goals: [],
   diet: 'Anything',
   moods: [],
-  adventure: 'Familiar',
+  adventure: 'Anything', // no cuisine limit unless you pick cuisines
   effort: "Don't mind",
   useUp: [],
   avoid: [],

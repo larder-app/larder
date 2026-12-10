@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ADVENTURE, DIETS, EFFORT, GOALS, MOODS, TIMES, defaultAnswers, type Diet, type WeekAnswers } from '../lib/mealdb'
+import { DIETS, EFFORT, GOALS, MOODS, TIMES, defaultAnswers, type Diet, type WeekAnswers } from '../lib/mealdb'
 import { suggestIdeas, usingSpoonacular, type Idea } from '../lib/ideas'
 import IdeaBadges from './IdeaBadges'
 import { Attribution } from './OnlineSearch'
@@ -33,7 +33,7 @@ const loadHidden = (): string[] => {
 function loadAnswers(defaultDinners: number): WeekAnswers {
   try {
     const saved = JSON.parse(localStorage.getItem(ANSWERS_KEY) ?? 'null') as WeekAnswers | null
-    if (saved && DIETS.includes(saved.diet)) return { ...defaultAnswers(defaultDinners), ...saved, dinners: defaultDinners }
+    if (saved && DIETS.includes(saved.diet)) return { ...defaultAnswers(defaultDinners), ...saved, adventure: 'Anything', dinners: defaultDinners }
   } catch {
     /* ignore */
   }
@@ -184,26 +184,6 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel, onOpen
             </div>
           </section>
 
-          <section className="question">
-            <h2>How adventurous?</h2>
-            <div className="chips wrap">
-              {ADVENTURE.map((a) => (
-                <button key={a} className={`chip ${answers.adventure === a ? 'on' : ''}`} onClick={() => set({ adventure: a })}>
-                  {a}
-                </button>
-              ))}
-            </div>
-            <p className="muted small">
-              {answers.adventure === 'Familiar'
-                ? spoon
-                  ? 'American, Southern, Italian, Mexican and Mediterranean dishes.'
-                  : 'American, British, Italian and Mexican dishes.'
-                : answers.adventure === 'Some new things'
-                  ? 'Adds Chinese, Indian, Japanese, Thai, Korean, Greek, French and more.'
-                  : 'Dishes from all over the world.'}{' '}
-              Picking a cuisine above overrides this.
-            </p>
-          </section>
 
           {spoon && (
             <>
