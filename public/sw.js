@@ -1,5 +1,5 @@
 // Offline support: serve the app from cache, refresh the cache in the background.
-const CACHE = 'larder-v11';
+const CACHE = 'larder-v12';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html'])));
@@ -20,7 +20,9 @@ self.addEventListener('fetch', (event) => {
   // Pages: try the network first so updates show up, fall back to the cached copy offline.
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      // Skip the browser's HTTP cache (GitHub Pages lets it keep pages for 10 minutes),
+      // so a new version shows up the next time the app is opened.
+      fetch(req, { cache: 'no-store' })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put('./index.html', copy));
