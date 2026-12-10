@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { blankRecipe, toLines, toTags } from '../lib/store'
-import { extractFromUrl, hasKey } from '../lib/spoonacular'
+import { importFromLink } from '../lib/linkImport'
 import type { Recipe } from '../lib/types'
 
 type Props = {
@@ -33,12 +33,6 @@ export default function RecipeEditor({ recipe, onSave, onCancel, onDelete }: Pro
   const [importMsg, setImportMsg] = useState<string | null>(null)
 
   const importLink = async () => {
-    if (!hasKey()) {
-      setImportMsg(
-        "This copy of Larder doesn't have your Spoonacular key. If you added it in the Home Screen app, open Larder from the Home Screen icon instead of Safari (they're kept separate), or add the key here in Settings."
-      )
-      return
-    }
     const url = link.trim().match(/https?:\/\/\S+/)?.[0]
     if (!url) {
       setImportMsg('That doesn\'t look like a link. Copy the page address starting with https://')
@@ -47,7 +41,7 @@ export default function RecipeEditor({ recipe, onSave, onCancel, onDelete }: Pro
     setImporting(true)
     setImportMsg(null)
     try {
-      const r = await extractFromUrl(url)
+      const r = await importFromLink(url)
       setTitle(r.title)
       setServings(r.servings?.toString() ?? '')
       setMinutes(r.minutes?.toString() ?? '')
@@ -102,7 +96,7 @@ export default function RecipeEditor({ recipe, onSave, onCancel, onDelete }: Pro
             Add from a link <span className="muted small">any recipe website</span>
             <div className="key-row">
               <input
-                type="url"
+                type="text"
                 inputMode="url"
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
@@ -123,7 +117,9 @@ export default function RecipeEditor({ recipe, onSave, onCancel, onDelete }: Pro
           <p className="muted small center">or type it in below</p>
         </section>
       )}
-      {extra.imageUrl && <img className="thumb big" src={extra.imageUrl} alt="" />}
+      {extra.imageUrl && (
+        <img className="thumb big" src={extra.imageUrl} alt="" onError={(e) => (e.currentTarget.style.display = 'none')} />
+      )}
 
       <label>
         Name
