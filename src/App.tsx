@@ -11,11 +11,13 @@ import AddToDay from './components/AddToDay'
 import AddRecipeToPlan from './components/AddRecipeToPlan'
 import Tabs, { type Tab } from './components/Tabs'
 import ShoppingList from './components/ShoppingList'
+import Pantry from './components/Pantry'
 
 type Screen =
   | { name: 'list' }
   | { name: 'plan' }
   | { name: 'shop' }
+  | { name: 'pantry' }
   | { name: 'view'; id: string }
   | { name: 'edit'; id: string | null }
   | { name: 'backup' }
@@ -28,9 +30,10 @@ export default function App() {
   const [data, setData] = useState<LarderData>(load)
   const [tab, setTab] = useState<Tab>(() => {
     const saved = localStorage.getItem(TAB_KEY)
-    return saved === 'recipes' || saved === 'shop' ? saved : 'plan'
+    return saved === 'recipes' || saved === 'shop' || saved === 'pantry' ? saved : 'plan'
   })
-  const homeFor = (t: Tab): Screen => (t === 'plan' ? { name: 'plan' } : t === 'shop' ? { name: 'shop' } : { name: 'list' })
+  const homeFor = (t: Tab): Screen =>
+    t === 'plan' ? { name: 'plan' } : t === 'shop' ? { name: 'shop' } : t === 'pantry' ? { name: 'pantry' } : { name: 'list' }
   const [screen, setScreen] = useState<Screen>(() => homeFor(tab))
   const [week, setWeek] = useState(() => weekStart(todayKey()))
 
@@ -110,6 +113,12 @@ export default function App() {
       plan: d.plan.map((e) => (e.id === entryId ? { ...e, servings, updatedAt: Date.now() } : e)),
     }))
 
+  const setLow = (id: string, low: (was: boolean) => boolean) =>
+    setData((d) => ({
+      ...d,
+      pantry: d.pantry.map((p) => (p.id === id ? { ...p, low: low(p.low), updatedAt: Date.now() } : p)),
+    }))
+
   const entryTitle = (e: PlanEntry) => (e.recipeId ? (byId.get(e.recipeId)?.title ?? 'Recipe removed') : e.note)
 
   const page = (() => {
@@ -120,7 +129,7 @@ export default function App() {
         return (
           <RecipeView
             recipe={recipe}
-            backLabel={tab === 'plan' ? 'Plan' : tab === 'shop' ? 'Shop' : 'Recipes'}
+            backLabel={{ plan: 'Plan', shop: 'Shop', pantry: 'Pantry', recipes: 'Recipes' }[tab]}
             onBack={() => setScreen(home)}
             onEdit={() => setScreen({ name: 'edit', id: recipe.id })}
             onToggleFavorite={() => toggleFavorite(recipe.id)}
@@ -200,13 +209,36 @@ export default function App() {
                   extras: s.extras.map((e) => (e.id === id ? { ...e, checked: !e.checked, updatedAt: Date.now() } : e)),
                 }))
               }
-              onClearTicked={() =>
-                setShopping((s) => ({ checked: { ...s.checked, [week]: [] }, extras: s.extras.filter((e) => !e.checked) }))
+              pantry={data.pantry}
+              onMarkLow={(id) => setLow(id, () => true)}
+              onClearTicked={(bought) =>
+                setData((d) => ({
+                  ...d,
+                  shopping: { checked: { ...d.shopping.checked, [week]: [] }, extras: d.shopping.extras.filter((e) => !e.checked) },
+                  pantry: d.pantry.map((p) => (bought.includes(p.id) ? { ...p, low: false, updatedAt: Date.now() } : p)),
+                }))
               }
               onServings={setServings}
               onGoToPlan={() => goTab('plan')}
             />
             <Tabs current="shop" onChange={goTab} />
+          </>
+        )
+      case 'pantry':
+        return (
+          <>
+            <Pantry
+              pantry={data.pantry}
+              onAdd={(names) =>
+                setData((d) => ({
+                  ...d,
+                  pantry: [...d.pantry, ...names.map((name) => ({ id: newId(), name, low: false, updatedAt: Date.now() }))],
+                }))
+              }
+              onToggleLow={(id) => setLow(id, (was) => !was)}
+              onRemove={(id) => setData((d) => ({ ...d, pantry: d.pantry.filter((p) => p.id !== id) }))}
+            />
+            <Tabs current="pantry" onChange={goTab} />
           </>
         )
       case 'plan':

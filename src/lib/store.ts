@@ -1,9 +1,9 @@
-import { MEALS, type LarderData, type Meal, type PlanEntry, type Recipe, type Shopping } from './types'
+import { MEALS, type LarderData, type Meal, type PlanEntry, type PantryItem, type Recipe, type Shopping } from './types'
 import { isDateKey } from './dates'
 
 const KEY = 'larder:data'
 
-export const emptyData = (): LarderData => ({ version: 3, recipes: [], plan: [], shopping: { checked: {}, extras: [] } })
+export const emptyData = (): LarderData => ({ version: 4, recipes: [], plan: [], shopping: { checked: {}, extras: [] }, pantry: [] })
 
 export function load(): LarderData {
   try {
@@ -73,7 +73,11 @@ export function parseData(input: unknown): LarderData {
     }))
     // Older backups (recipes only) simply have no plan. Drop slots pointing at recipes we don't have.
     .filter((e) => (e.recipeId ? recipeIds.has(e.recipeId) : e.note.trim() !== ''))
-  return { version: 3, recipes, plan, shopping: parseShopping((input as { shopping?: unknown }).shopping) }
+  const rawPantry = (input as { pantry?: unknown }).pantry
+  const pantry: PantryItem[] = (Array.isArray(rawPantry) ? rawPantry : [])
+    .filter((e): e is Record<string, unknown> => !!e && typeof e === 'object' && str(e.name).trim() !== '')
+    .map((e) => ({ id: str(e.id) || newId(), name: str(e.name).trim(), low: e.low === true, updatedAt: num(e.updatedAt) ?? now }))
+  return { version: 4, recipes, plan, shopping: parseShopping((input as { shopping?: unknown }).shopping), pantry }
 }
 
 function parseShopping(input: unknown): Shopping {
@@ -111,8 +115,14 @@ export function mergeData(current: LarderData, incoming: LarderData): LarderData
     const existing = extrasById.get(e.id)
     if (!existing || e.updatedAt > existing.updatedAt) extrasById.set(e.id, e)
   }
+  const pantryById = new Map(current.pantry.map((e) => [e.id, e]))
+  for (const e of incoming.pantry) {
+    const existing = pantryById.get(e.id)
+    if (!existing || e.updatedAt > existing.updatedAt) pantryById.set(e.id, e)
+  }
   return {
-    version: 3,
+    version: 4,
+    pantry: [...pantryById.values()],
     recipes: [...byId.values()],
     plan: [...planById.values()],
     shopping: { checked, extras: [...extrasById.values()] },

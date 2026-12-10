@@ -1,4 +1,4 @@
-import type { PlanEntry, Recipe } from './types'
+import type { PantryItem, PlanEntry, Recipe } from './types'
 
 /** One ingredient line, split into amount, unit and name. "2 tbsp olive oil" → 2, tbsp, olive oil. */
 export type ParsedIngredient = { qty: number | null; unit: string; name: string }
@@ -117,7 +117,7 @@ export function parseIngredient(line: string): ParsedIngredient {
 }
 
 /** Key for matching "onions" with "onion" and "tomatoes" with "tomato". */
-function singular(name: string): string {
+export function singular(name: string): string {
   return name
     .split(' ')
     .map((w, i, all) => {
@@ -225,4 +225,18 @@ function splitSeasoning(line: string): string[] {
   const m = line.trim().match(/^([a-z ]+?) (?:and|&) ([a-z ]+)$/i)
   if (!m || /\d/.test(line) || m[1].split(' ').length > 2 || m[2].split(' ').length > 2) return [line]
   return [m[1], m[2]].map((n) => (n.trim().toLowerCase() === 'pepper' ? 'black pepper' : n))
+}
+
+/** The matching key for a pantry item, the same way recipe ingredients are keyed. */
+export const pantryKey = (name: string) => singular(parseIngredient(name).name)
+
+/**
+ * Which pantry item covers this grocery item, if any. "olive oil" in the pantry covers
+ * "extra virgin olive oil", but one-word items must match exactly so "pepper" doesn't cover "red pepper".
+ */
+export function pantryMatch(itemKey: string, pantry: PantryItem[]): PantryItem | undefined {
+  return pantry.find((p) => {
+    const k = pantryKey(p.name)
+    return k === itemKey || (k.includes(' ') && itemKey.endsWith(' ' + k))
+  })
 }

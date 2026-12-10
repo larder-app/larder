@@ -1,8 +1,9 @@
-export type Tab = 'plan' | 'shop' | 'recipes'
+export type Tab = 'plan' | 'shop' | 'pantry' | 'recipes'
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'plan', icon: '📅', label: 'Plan' },
   { id: 'shop', icon: '🛒', label: 'Shop' },
+  { id: 'pantry', icon: '🫙', label: 'Pantry' },
   { id: 'recipes', icon: '📖', label: 'Recipes' },
 ]
 

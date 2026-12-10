@@ -40,9 +40,13 @@ export type Shopping = {
   extras: ExtraItem[]
 }
 
+/** Something you usually have at home. Left off the shopping list unless it's running low. */
+export type PantryItem = { id: string; name: string; low: boolean; updatedAt: number }
+
 export type LarderData = {
-  version: 3
+  version: 4
   recipes: Recipe[]
   plan: PlanEntry[]
   shopping: Shopping
+  pantry: PantryItem[]
 }

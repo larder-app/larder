@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { PlanEntry, Recipe, Shopping } from '../lib/types'
-import { AISLES, buildGroceryList, type GroceryItem } from '../lib/grocery'
+import type { PantryItem, PlanEntry, Recipe, Shopping } from '../lib/types'
+import { AISLES, aisleFor, buildGroceryList, pantryMatch, type GroceryItem } from '../lib/grocery'
 import { addDays, dayName } from '../lib/dates'
 import WeekNav from './WeekNav'
 
@@ -9,17 +9,20 @@ type Props = {
   plan: PlanEntry[]
   recipes: Map<string, Recipe>
   shopping: Shopping
+  pantry: PantryItem[]
+  onMarkLow: (pantryId: string) => void
   onWeekChange: (w: string) => void
   onToggleItem: (key: string) => void
   onAddExtra: (text: string) => void
   onToggleExtra: (id: string) => void
-  onClearTicked: () => void
+  /** Clears ticks; pantry items that were bought are no longer running low. */
+  onClearTicked: (boughtPantryIds: string[]) => void
   onServings: (entryId: string, servings: number) => void
   onGoToPlan: () => void
 }
 
 export default function ShoppingList(props: Props) {
-  const { week, plan, recipes, shopping, onToggleItem, onToggleExtra } = props
+  const { week, plan, recipes, shopping, pantry, onToggleItem, onToggleExtra } = props
   const [extra, setExtra] = useState('')
   const [showMeals, setShowMeals] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
@@ -31,10 +34,26 @@ export default function ShoppingList(props: Props) {
         .sort((a, b) => a.date.localeCompare(b.date)),
     [plan, week, recipes]
   )
-  const items = useMemo(() => buildGroceryList(entries, recipes), [entries, recipes])
+  const allItems = useMemo(() => buildGroceryList(entries, recipes), [entries, recipes])
   const ticked = new Set(shopping.checked[week] ?? [])
+  const matched = new Map(allItems.map((i) => [i.key, pantryMatch(i.key, pantry)]))
+  // You have it at home (and it isn't running low): skip it.
+  const skipped = allItems.filter((i) => {
+    const p = matched.get(i.key)
+    return p && !p.low
+  })
+  // Running low but not in any recipe this week: still goes on the list.
+  const usedPantryIds = new Set([...matched.values()].map((p) => p?.id))
+  const lowItems: GroceryItem[] = pantry
+    .filter((p) => p.low && !usedPantryIds.has(p.id))
+    .map((p) => ({ key: `pantry:${p.id}`, name: p.name, amount: '', aisle: aisleFor(p.name), recipes: ['Running low'] }))
+  const items = [...allItems.filter((i) => !skipped.includes(i)), ...lowItems]
   const todo = items.filter((i) => !ticked.has(i.key))
   const done = items.filter((i) => ticked.has(i.key))
+  const boughtPantryIds = done
+    .map((i) => (i.key.startsWith('pantry:') ? i.key.slice(7) : matched.get(i.key)?.id))
+    .filter((id): id is string => !!id)
+  const [showSkipped, setShowSkipped] = useState(false)
   const extrasTodo = shopping.extras.filter((e) => !e.checked)
   const extrasDone = shopping.extras.filter((e) => e.checked)
   const total = items.length + shopping.extras.length
@@ -144,7 +163,7 @@ export default function ShoppingList(props: Props) {
 
       {total === 0 && (
         <div className="empty">
-          <p>Your shopping list is empty.</p>
+          <p>{skipped.length ? 'You have everything you need at home.' : 'Your shopping list is empty.'}</p>
           <p className="muted">Plan some meals for this week and their ingredients will appear here, added up and sorted by aisle.</p>
           <button className="primary" onClick={props.onGoToPlan}>
             Go to Plan
@@ -179,6 +198,32 @@ export default function ShoppingList(props: Props) {
         )
       })}
 
+      {skipped.length > 0 && (
+        <section className="meals-box">
+          <button className="ghost block meals-toggle" onClick={() => setShowSkipped((v) => !v)}>
+            <span>
+              🫙 {skipped.length} {skipped.length === 1 ? 'thing' : 'things'} you have at home
+            </span>
+            <span>{showSkipped ? 'Hide' : 'Show'}</span>
+          </button>
+          {showSkipped && (
+            <ul className="entries">
+              {skipped.map((i) => (
+                <li key={i.key} className="entry skipped">
+                  <span className="entry-title">
+                    <span className="item-name">{i.name}</span>{' '}
+                    {i.amount && <span className="item-amount">{i.amount}</span>}
+                  </span>
+                  <button className="chip need-btn" onClick={() => props.onMarkLow(matched.get(i.key)!.id)}>
+                    Running low
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {done.length + extrasDone.length > 0 && (
         <section>
           <h2 className="muted">In the trolley</h2>
@@ -193,7 +238,7 @@ export default function ShoppingList(props: Props) {
             ))}
             {done.map((i) => row(i, true))}
           </ul>
-          <button className="ghost block" onClick={props.onClearTicked}>
+          <button className="ghost block" onClick={() => props.onClearTicked(boughtPantryIds)}>
             Start the list over
           </button>
         </section>
