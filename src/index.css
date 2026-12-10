@@ -533,3 +533,5 @@ input, textarea, select { border-radius: 16px; border-color: var(--line); backgr
 .tabs button span { font-size: 13px; filter: none; opacity: 1; display: none; }
 .tabs button.on { background: var(--lime); color: var(--lime-ink); flex: 1.6; }
 .tabs button.on span { display: inline; }
+.hero-title.with-action { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.screen > .hero-title:first-child { padding-top: 18px; }
