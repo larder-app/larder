@@ -41,14 +41,49 @@ function fromSpoon(r: spoon.SpoonRecipe): Idea {
 
 export const usingSpoonacular = spoon.hasKey
 
+/**
+ * Ask both libraries at once and put the results together: Spoonacular first (it has
+ * nutrition and times), the free database's after. If one fails, the other still shows.
+ */
+async function combine(spoonCall: (() => Promise<Idea[]>) | null, freeCall: () => Promise<Idea[]>): Promise<Idea[]> {
+  const [a, b] = await Promise.allSettled([spoonCall ? spoonCall() : Promise.resolve([]), freeCall()])
+  if (a.status === 'rejected' && b.status === 'rejected') throw a.reason
+  const lists = [a.status === 'fulfilled' ? a.value : [], b.status === 'fulfilled' ? b.value : []]
+  const seen = new Set<string>()
+  return lists.flat().filter((i) => {
+    const k = i.title.toLowerCase().replace(/[^a-z0-9]/g, '')
+    if (seen.has(k)) return false
+    seen.add(k)
+    return true
+  })
+}
+
 export async function searchIdeas(query: string): Promise<Idea[]> {
-  return spoon.hasKey() ? (await spoon.search(query)).map(fromSpoon) : (await mealdb.searchMeals(query)).map(fromMeal)
+  return combine(
+    spoon.hasKey() ? async () => (await spoon.search(query)).map(fromSpoon) : null,
+    async () => (await mealdb.searchMeals(query)).map(fromMeal)
+  )
 }
 
 export async function suggestIdeas(answers: mealdb.WeekAnswers, count: number, skip: Set<string>, page: number): Promise<Idea[]> {
-  return spoon.hasKey()
-    ? (await spoon.suggest(answers, count, skip, page)).map(fromSpoon)
-    : (await mealdb.suggestMeals(answers, count, skip)).map(fromMeal)
+  if (!spoon.hasKey()) return (await mealdb.suggestMeals(answers, count, skip)).map(fromMeal)
+  // The free database has no nutrition, so it can't help with nutrition goals.
+  const freeHelps = answers.goals.length === 0
+  const freeCount = freeHelps ? Math.max(2, Math.round(count / 3)) : 0
+  const freeAnswers = { ...answers, effort: answers.time === '15' || answers.time === '30' ? ('Easy' as const) : answers.effort }
+  const ideas = await combine(
+    async () => (await spoon.suggest(answers, count - freeCount, skip, page)).map(fromSpoon),
+    async () => (freeCount ? (await mealdb.suggestMeals(freeAnswers, freeCount, skip)).map(fromMeal) : [])
+  )
+  // Mix them so the free database's picks aren't all at the end.
+  const s = ideas.filter((i) => i.source.kind === 'spoon')
+  const f = ideas.filter((i) => i.source.kind === 'mealdb')
+  const out: Idea[] = []
+  while (s.length || f.length) {
+    out.push(...s.splice(0, 3))
+    if (f.length) out.push(f.shift()!)
+  }
+  return out
 }
 
 /** Turn picked ideas into full recipes for the box (one request for all Spoonacular picks). */

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { blankRecipe, toLines, toTags } from '../lib/store'
+import { extractFromUrl, hasKey } from '../lib/spoonacular'
 import type { Recipe } from '../lib/types'
 
 type Props = {
@@ -25,6 +26,32 @@ export default function RecipeEditor({ recipe, onSave, onCancel, onDelete }: Pro
   const [notes, setNotes] = useState(base.notes)
   const [sourceUrl, setSourceUrl] = useState(base.sourceUrl)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // Photo and nutrition from a recipe read from a link.
+  const [extra, setExtra] = useState<Pick<Recipe, 'imageUrl' | 'nutrition'>>({ imageUrl: base.imageUrl, nutrition: base.nutrition })
+  const [link, setLink] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [importMsg, setImportMsg] = useState<string | null>(null)
+
+  const importLink = async () => {
+    setImporting(true)
+    setImportMsg(null)
+    try {
+      const r = await extractFromUrl(link.trim())
+      setTitle(r.title)
+      setServings(r.servings?.toString() ?? '')
+      setMinutes(r.minutes?.toString() ?? '')
+      setTags(r.tags.join(', '))
+      setIngredients(r.ingredients.join('\n'))
+      setSteps(r.steps.join('\n'))
+      setSourceUrl(r.sourceUrl)
+      setExtra({ imageUrl: r.imageUrl, nutrition: r.nutrition })
+      setImportMsg('✓ Filled in from the link. Check it over, then tap Save.')
+    } catch (e) {
+      setImportMsg((e as Error).message)
+    } finally {
+      setImporting(false)
+    }
+  }
 
   const canSave = title.trim() !== ''
 
@@ -33,6 +60,7 @@ export default function RecipeEditor({ recipe, onSave, onCancel, onDelete }: Pro
     if (!canSave) return
     onSave({
       ...base,
+      ...extra,
       title: title.trim(),
       servings: toNum(servings),
       minutes: toNum(minutes),
@@ -57,9 +85,39 @@ export default function RecipeEditor({ recipe, onSave, onCancel, onDelete }: Pro
         </button>
       </header>
 
+      {!recipe && (
+        <section className="import-box">
+          <label>
+            Add from a link <span className="muted small">any recipe website</span>
+            <div className="key-row">
+              <input
+                type="url"
+                inputMode="url"
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                placeholder="Paste a recipe link"
+                autoCapitalize="off"
+              />
+              <button
+                type="button"
+                className="primary"
+                disabled={!/^https?:\/\/\S+\.\S+/.test(link.trim()) || importing || !hasKey()}
+                onClick={importLink}
+              >
+                {importing ? 'Reading…' : 'Import'}
+              </button>
+            </div>
+          </label>
+          {!hasKey() && <p className="muted small">Needs your Spoonacular key in Settings.</p>}
+          {importMsg && <p className="notice small">{importMsg}</p>}
+          <p className="muted small center">or type it in below</p>
+        </section>
+      )}
+      {extra.imageUrl && <img className="thumb big" src={extra.imageUrl} alt="" />}
+
       <label>
         Name
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Chicken traybake" autoFocus={!recipe} />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Chicken traybake" autoFocus={false} />
       </label>
 
       <div className="row">
@@ -94,7 +152,7 @@ export default function RecipeEditor({ recipe, onSave, onCancel, onDelete }: Pro
           rows={7}
           value={steps}
           onChange={(e) => setSteps(e.target.value)}
-          placeholder={'Heat the oven to 200°C.\nToss everything in a tray.\nRoast for 35 minutes.'}
+          placeholder={'Heat the oven to 400°F.\nToss everything in a tray.\nRoast for 35 minutes.'}
         />
       </label>
 

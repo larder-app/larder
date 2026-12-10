@@ -188,6 +188,15 @@ export async function suggest(answers: WeekAnswers, count: number, skip: Set<str
   return out
 }
 
+/** Read a recipe from any recipe web page (ingredients, steps, time, nutrition). About 1 point. */
+export async function extractFromUrl(url: string): Promise<Recipe> {
+  const r = await get<SpoonRecipe>('/recipes/extract', { url, includeNutrition: true })
+  if (!r?.title || !(r.extendedIngredients ?? []).length)
+    throw new Error("Couldn't find a recipe on that page. Check the link goes to a single recipe.")
+  const recipe = toRecipe(r)
+  return { ...recipe, sourceUrl: recipe.sourceUrl || url }
+}
+
 /** Check a key with the smallest possible request. */
 export async function testKey(): Promise<void> {
   await get<SearchResult>('/recipes/complexSearch', { query: 'pasta', number: 1 })

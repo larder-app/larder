@@ -352,3 +352,6 @@ select {
 }
 .link-btn { background: none; padding: 0; min-height: 0; color: var(--accent); font-weight: 600; text-decoration: underline; }
 .key-row { display: flex; gap: 8px; }
+.import-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+.import-box p { margin: 0; }
+.thumb.big { width: 100%; height: auto; aspect-ratio: 4 / 3; }
