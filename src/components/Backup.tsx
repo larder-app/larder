@@ -50,17 +50,19 @@ export default function Backup({ data, onReplace, onBack }: Props) {
     <div className="screen">
       <header className="bar">
         <button className="ghost" onClick={onBack}>
-          ‹ Recipes
+          ‹ Back
         </button>
         <h1 className="bar-title">Backup</h1>
         <span />
       </header>
 
       <p>
-        Your recipes are saved on this phone only. Save a backup file now and then, for example to iCloud Drive, so you
+        Your recipes and meal plan are saved on this phone only. Save a backup file now and then, for example to iCloud Drive, so you
         can restore them on a new phone.
       </p>
-      <p className="muted small">{data.recipes.length} recipes saved.</p>
+      <p className="muted small">
+        {data.recipes.length} recipes and {data.plan.length} planned meals saved.
+      </p>
 
       <button className="primary block" onClick={exportFile}>
         Save a backup
@@ -80,7 +82,7 @@ export default function Backup({ data, onReplace, onBack }: Props) {
         }}
       />
       {message && <p className="notice">{message}</p>}
-      <p className="muted small">Restoring adds recipes from the file and keeps the ones you have.</p>
+      <p className="muted small">Restoring adds recipes and planned meals from the file and keeps the ones you have.</p>
     </div>
   )
 }

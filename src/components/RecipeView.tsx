@@ -3,12 +3,14 @@ import type { Recipe } from '../lib/types'
 
 type Props = {
   recipe: Recipe
+  backLabel: string
   onBack: () => void
+  onAddToPlan: () => void
   onEdit: () => void
   onToggleFavorite: () => void
 }
 
-export default function RecipeView({ recipe: r, onBack, onEdit, onToggleFavorite }: Props) {
+export default function RecipeView({ recipe: r, backLabel, onBack, onEdit, onToggleFavorite, onAddToPlan }: Props) {
   const [done, setDone] = useState<Set<number>>(new Set())
   const toggleStep = (i: number) =>
     setDone((s) => {
@@ -22,7 +24,7 @@ export default function RecipeView({ recipe: r, onBack, onEdit, onToggleFavorite
     <div className="screen">
       <header className="bar">
         <button className="ghost" onClick={onBack}>
-          ‹ Recipes
+          ‹ {backLabel}
         </button>
         <div className="bar-actions">
           <button className={`star ${r.favorite ? 'on' : ''}`} onClick={onToggleFavorite} aria-label="Favourite">
@@ -38,6 +40,9 @@ export default function RecipeView({ recipe: r, onBack, onEdit, onToggleFavorite
       <p className="muted">
         {[r.minutes ? `${r.minutes} min` : null, r.servings ? `Serves ${r.servings}` : null].filter(Boolean).join(' · ')}
       </p>
+      <button className="primary block" onClick={onAddToPlan}>
+        📅 Add to plan
+      </button>
       {r.tags.length > 0 && (
         <div className="chips">
           {r.tags.map((t) => (

@@ -1,24 +1,40 @@
 import { useEffect, useMemo, useState } from 'react'
-import { load, save, requestPersistentStorage } from './lib/store'
-import type { LarderData, Recipe } from './lib/types'
+import { load, save, requestPersistentStorage, newId } from './lib/store'
+import type { LarderData, Meal, PlanEntry, Recipe } from './lib/types'
+import { addDays, todayKey, weekStart } from './lib/dates'
 import RecipeList from './components/RecipeList'
 import RecipeView from './components/RecipeView'
 import RecipeEditor from './components/RecipeEditor'
 import Backup from './components/Backup'
+import WeekPlan from './components/WeekPlan'
+import AddToDay from './components/AddToDay'
+import AddRecipeToPlan from './components/AddRecipeToPlan'
+import Tabs from './components/Tabs'
 
+type Tab = 'plan' | 'recipes'
 type Screen =
   | { name: 'list' }
+  | { name: 'plan' }
   | { name: 'view'; id: string }
   | { name: 'edit'; id: string | null }
   | { name: 'backup' }
+  | { name: 'addToDay'; date: string }
+  | { name: 'addRecipeToPlan'; id: string }
+
+const TAB_KEY = 'larder:tab'
 
 export default function App() {
   const [data, setData] = useState<LarderData>(load)
-  const [screen, setScreen] = useState<Screen>({ name: 'list' })
+  const [tab, setTab] = useState<Tab>(() => (localStorage.getItem(TAB_KEY) === 'recipes' ? 'recipes' : 'plan'))
+  const [screen, setScreen] = useState<Screen>(() => (tab === 'plan' ? { name: 'plan' } : { name: 'list' }))
+  const [week, setWeek] = useState(() => weekStart(todayKey()))
 
   useEffect(() => {
     save(data)
   }, [data])
+  useEffect(() => {
+    localStorage.setItem(TAB_KEY, tab)
+  }, [tab])
   useEffect(() => {
     requestPersistentStorage()
   }, [])
@@ -27,6 +43,11 @@ export default function App() {
   }, [screen])
 
   const byId = useMemo(() => new Map(data.recipes.map((r) => [r.id, r])), [data])
+  const home: Screen = tab === 'plan' ? { name: 'plan' } : { name: 'list' }
+  const goTab = (t: Tab) => {
+    setTab(t)
+    setScreen(t === 'plan' ? { name: 'plan' } : { name: 'list' })
+  }
 
   const upsert = (recipe: Recipe) =>
     setData((d) => ({
@@ -36,58 +57,140 @@ export default function App() {
         : [recipe, ...d.recipes],
     }))
 
-  const remove = (id: string) => setData((d) => ({ ...d, recipes: d.recipes.filter((r) => r.id !== id) }))
+  // Deleting a recipe also takes it off the plan.
+  const remove = (id: string) =>
+    setData((d) => ({ ...d, recipes: d.recipes.filter((r) => r.id !== id), plan: d.plan.filter((e) => e.recipeId !== id) }))
 
   const toggleFavorite = (id: string) => {
     const r = byId.get(id)
     if (r) upsert({ ...r, favorite: !r.favorite, updatedAt: Date.now() })
   }
 
-  switch (screen.name) {
-    case 'view': {
-      const recipe = byId.get(screen.id)
-      if (!recipe) break
-      return (
-        <RecipeView
-          recipe={recipe}
-          onBack={() => setScreen({ name: 'list' })}
-          onEdit={() => setScreen({ name: 'edit', id: recipe.id })}
-          onToggleFavorite={() => toggleFavorite(recipe.id)}
-        />
-      )
+  const addToPlan = (date: string, meal: Meal, choice: { recipeId: string } | { note: string }) => {
+    const entry: PlanEntry = {
+      id: newId(),
+      date,
+      meal,
+      recipeId: 'recipeId' in choice ? choice.recipeId : null,
+      note: 'note' in choice ? choice.note : '',
+      servings: null,
+      updatedAt: Date.now(),
     }
-    case 'edit': {
-      const recipe = screen.id ? byId.get(screen.id) : undefined
-      return (
-        <RecipeEditor
-          recipe={recipe}
-          onCancel={() => setScreen(recipe ? { name: 'view', id: recipe.id } : { name: 'list' })}
-          onSave={(r) => {
-            upsert(r)
-            setScreen({ name: 'view', id: r.id })
-          }}
-          onDelete={
-            recipe
-              ? () => {
-                  remove(recipe.id)
-                  setScreen({ name: 'list' })
-                }
-              : undefined
-          }
-        />
-      )
-    }
-    case 'backup':
-      return <Backup data={data} onReplace={setData} onBack={() => setScreen({ name: 'list' })} />
+    setData((d) => ({ ...d, plan: [...d.plan, entry] }))
   }
 
-  return (
-    <RecipeList
-      recipes={data.recipes}
-      onOpen={(id) => setScreen({ name: 'view', id })}
-      onAdd={() => setScreen({ name: 'edit', id: null })}
-      onBackup={() => setScreen({ name: 'backup' })}
-      onToggleFavorite={toggleFavorite}
-    />
-  )
+  const removeFromPlan = (entryId: string) => setData((d) => ({ ...d, plan: d.plan.filter((e) => e.id !== entryId) }))
+
+  const repeatLastWeek = () =>
+    setData((d) => {
+      const from = addDays(week, -7)
+      const copies = d.plan
+        .filter((e) => e.date >= from && e.date < week)
+        .map((e) => ({ ...e, id: newId(), date: addDays(e.date, 7), updatedAt: Date.now() }))
+      return { ...d, plan: [...d.plan, ...copies] }
+    })
+
+  const entryTitle = (e: PlanEntry) => (e.recipeId ? (byId.get(e.recipeId)?.title ?? 'Recipe removed') : e.note)
+
+  const page = (() => {
+    switch (screen.name) {
+      case 'view': {
+        const recipe = byId.get(screen.id)
+        if (!recipe) break
+        return (
+          <RecipeView
+            recipe={recipe}
+            backLabel={tab === 'plan' ? 'Plan' : 'Recipes'}
+            onBack={() => setScreen(home)}
+            onEdit={() => setScreen({ name: 'edit', id: recipe.id })}
+            onToggleFavorite={() => toggleFavorite(recipe.id)}
+            onAddToPlan={() => setScreen({ name: 'addRecipeToPlan', id: recipe.id })}
+          />
+        )
+      }
+      case 'edit': {
+        const recipe = screen.id ? byId.get(screen.id) : undefined
+        return (
+          <RecipeEditor
+            recipe={recipe}
+            onCancel={() => setScreen(recipe ? { name: 'view', id: recipe.id } : home)}
+            onSave={(r) => {
+              upsert(r)
+              setScreen({ name: 'view', id: r.id })
+            }}
+            onDelete={
+              recipe
+                ? () => {
+                    remove(recipe.id)
+                    setScreen(home)
+                  }
+                : undefined
+            }
+          />
+        )
+      }
+      case 'backup':
+        return <Backup data={data} onReplace={setData} onBack={() => setScreen(home)} />
+      case 'addToDay':
+        return (
+          <AddToDay
+            date={screen.date}
+            recipes={data.recipes}
+            onCancel={() => setScreen(home)}
+            onNewRecipe={() => setScreen({ name: 'edit', id: null })}
+            onPick={(meal, choice) => {
+              addToPlan(screen.date, meal, choice)
+              setScreen(home)
+            }}
+          />
+        )
+      case 'addRecipeToPlan': {
+        const recipe = byId.get(screen.id)
+        if (!recipe) break
+        return (
+          <AddRecipeToPlan
+            recipe={recipe}
+            plan={data.plan}
+            titleOf={entryTitle}
+            onCancel={() => setScreen({ name: 'view', id: recipe.id })}
+            onPick={(date, meal) => {
+              addToPlan(date, meal, { recipeId: recipe.id })
+              setWeek(weekStart(date))
+              goTab('plan')
+            }}
+          />
+        )
+      }
+      case 'plan':
+        return (
+          <>
+            <WeekPlan
+              week={week}
+              plan={data.plan}
+              recipes={byId}
+              onWeekChange={setWeek}
+              onAdd={(date) => setScreen({ name: 'addToDay', date })}
+              onOpenRecipe={(id) => setScreen({ name: 'view', id })}
+              onRemove={removeFromPlan}
+              onRepeatLastWeek={repeatLastWeek}
+            />
+            <Tabs current="plan" onChange={goTab} />
+          </>
+        )
+    }
+    return (
+      <>
+        <RecipeList
+          recipes={data.recipes}
+          onOpen={(id) => setScreen({ name: 'view', id })}
+          onAdd={() => setScreen({ name: 'edit', id: null })}
+          onBackup={() => setScreen({ name: 'backup' })}
+          onToggleFavorite={toggleFavorite}
+        />
+        <Tabs current="recipes" onChange={goTab} />
+      </>
+    )
+  })()
+
+  return page
 }

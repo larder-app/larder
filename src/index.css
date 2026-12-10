@@ -137,3 +137,77 @@ label .small { font-weight: 400; }
 .danger-zone { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
 a { color: var(--accent); }
+
+/* Bottom tab bar */
+.screen.with-tabs { padding-bottom: calc(env(safe-area-inset-bottom) + 88px); }
+.tabs {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 16px calc(env(safe-area-inset-bottom) + 6px);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.tabs button {
+  flex: 1;
+  max-width: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px;
+}
+.tabs button span { font-size: 22px; filter: grayscale(1); opacity: 0.7; }
+.tabs button.on { color: var(--accent); }
+.tabs button.on span { filter: none; opacity: 1; }
+
+/* Weekly plan */
+.week-nav { display: flex; align-items: center; justify-content: space-between; }
+.week-nav .ghost { font-size: 28px; padding: 4px 16px; }
+.week-title { font-weight: 700; font-size: 17px; }
+.days { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.day {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 6px 6px 6px 14px;
+}
+.day.today { border-color: var(--accent); border-width: 2px; }
+.day.past { opacity: 0.6; }
+.day-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.add-btn { font-size: 15px; }
+.today-badge {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #fff;
+  background: var(--accent);
+  border-radius: 999px;
+  padding: 2px 7px;
+  vertical-align: 2px;
+}
+.entries { list-style: none; padding: 0 0 4px; margin: 0; display: flex; flex-direction: column; }
+.entry { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding: 2px 0; }
+.meal-label {
+  width: 72px;
+  flex-shrink: 0;
+  font-size: 12px;
+  text-transform: capitalize;
+  color: var(--muted);
+}
+.entry-title { flex: 1; min-width: 0; text-align: left; font-size: 16px; }
+button.link { background: transparent; color: var(--text); font-weight: 600; padding: 8px 0; }
+.note { font-style: italic; color: var(--muted); padding: 8px 0; }
+.remove { background: transparent; color: var(--muted); font-size: 22px; padding: 4px 10px; min-height: 36px; }
+.plus { color: var(--accent); font-size: 24px; font-weight: 600; padding: 0 8px; }
+.fav-dot { color: var(--star); }

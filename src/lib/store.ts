@@ -1,8 +1,9 @@
-import type { LarderData, Recipe } from './types'
+import { MEALS, type LarderData, type Meal, type PlanEntry, type Recipe } from './types'
+import { isDateKey } from './dates'
 
 const KEY = 'larder:data'
 
-export const emptyData = (): LarderData => ({ version: 1, recipes: [] })
+export const emptyData = (): LarderData => ({ version: 2, recipes: [], plan: [] })
 
 export function load(): LarderData {
   try {
@@ -56,7 +57,23 @@ export function parseData(input: unknown): LarderData {
       createdAt: num(r.createdAt) ?? now,
       updatedAt: num(r.updatedAt) ?? now,
     }))
-  return { version: 1, recipes }
+  const recipeIds = new Set(recipes.map((r) => r.id))
+  const rawPlan = (input as { plan?: unknown }).plan
+  const plan: PlanEntry[] = (Array.isArray(rawPlan) ? rawPlan : [])
+    .filter((e): e is Record<string, unknown> => !!e && typeof e === 'object')
+    .filter((e) => isDateKey(e.date))
+    .map((e) => ({
+      id: str(e.id) || newId(),
+      date: e.date as string,
+      meal: (MEALS as readonly unknown[]).includes(e.meal) ? (e.meal as Meal) : 'dinner',
+      recipeId: str(e.recipeId) || null,
+      note: str(e.note),
+      servings: num(e.servings),
+      updatedAt: num(e.updatedAt) ?? now,
+    }))
+    // Older backups (recipes only) simply have no plan. Drop slots pointing at recipes we don't have.
+    .filter((e) => (e.recipeId ? recipeIds.has(e.recipeId) : e.note.trim() !== ''))
+  return { version: 2, recipes, plan }
 }
 
 /** Merge a backup into existing data. Same id: the newer edit wins. */
@@ -66,7 +83,12 @@ export function mergeData(current: LarderData, incoming: LarderData): LarderData
     const existing = byId.get(r.id)
     if (!existing || r.updatedAt > existing.updatedAt) byId.set(r.id, r)
   }
-  return { version: 1, recipes: [...byId.values()] }
+  const planById = new Map(current.plan.map((e) => [e.id, e]))
+  for (const e of incoming.plan) {
+    const existing = planById.get(e.id)
+    if (!existing || e.updatedAt > existing.updatedAt) planById.set(e.id, e)
+  }
+  return { version: 2, recipes: [...byId.values()], plan: [...planById.values()] }
 }
 
 export function newId(): string {

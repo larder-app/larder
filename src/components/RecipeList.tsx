@@ -32,7 +32,7 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
   }, [recipes, query, tag, favoritesOnly])
 
   return (
-    <div className="screen">
+    <div className="screen with-tabs">
       <header className="bar">
         <h1>Recipes</h1>
         <div className="bar-actions">

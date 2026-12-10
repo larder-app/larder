@@ -15,7 +15,24 @@ export type Recipe = {
   updatedAt: number
 }
 
+export const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'] as const
+export type Meal = (typeof MEALS)[number]
+
+/** One slot in the weekly plan: a recipe, or a free-text note like "Leftovers" or "Eat out". */
+export type PlanEntry = {
+  id: string
+  /** Local calendar date, "YYYY-MM-DD". */
+  date: string
+  meal: Meal
+  recipeId: string | null
+  note: string
+  /** How many people this is cooked for. null means the recipe's own servings. Used to scale the grocery list. */
+  servings: number | null
+  updatedAt: number
+}
+
 export type LarderData = {
-  version: 1
+  version: 2
   recipes: Recipe[]
+  plan: PlanEntry[]
 }
