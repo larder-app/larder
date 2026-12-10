@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import type { Recipe } from '../lib/types'
+import { nutritionLine, recipeBadges } from '../lib/badges'
+import IdeaBadges from './IdeaBadges'
 
 type Props = {
   recipe: Recipe
@@ -41,6 +43,8 @@ export default function RecipeView({ recipe: r, backLabel, onBack, onEdit, onTog
       <p className="muted">
         {[r.minutes ? `${r.minutes} min` : null, r.servings ? `Serves ${r.servings}` : null].filter(Boolean).join(' · ')}
       </p>
+      <IdeaBadges badges={recipeBadges(r)} />
+      {r.nutrition && <p className="muted small nutrition">Per serving: {nutritionLine(r)}</p>}
       <button className="primary block" onClick={onAddToPlan}>
         📅 Add to plan
       </button>

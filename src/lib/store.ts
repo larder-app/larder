@@ -35,6 +35,13 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : n
 const strList = (v: unknown) =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : []
 
+function parseNutrition(v: unknown): Recipe['nutrition'] {
+  if (!v || typeof v !== 'object') return null
+  const n = v as Record<string, unknown>
+  const c = num(n.calories), p = num(n.protein), cb = num(n.carbs), f = num(n.fat)
+  return c === null || p === null || cb === null || f === null ? null : { calories: c, protein: p, carbs: cb, fat: f }
+}
+
 /** Validate data from storage or an imported backup file. Throws if it isn't Larder data. */
 export function parseData(input: unknown): LarderData {
   if (!input || typeof input !== 'object' || !Array.isArray((input as LarderData).recipes)) {
@@ -53,6 +60,7 @@ export function parseData(input: unknown): LarderData {
       steps: strList(r.steps),
       sourceUrl: str(r.sourceUrl),
       imageUrl: str(r.imageUrl),
+      nutrition: parseNutrition(r.nutrition),
       notes: str(r.notes),
       favorite: r.favorite === true,
       createdAt: num(r.createdAt) ?? now,
@@ -146,6 +154,7 @@ export function blankRecipe(): Recipe {
     steps: [],
     sourceUrl: '',
     imageUrl: '',
+    nutrition: null,
     notes: '',
     favorite: false,
     createdAt: now,

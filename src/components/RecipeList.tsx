@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { Recipe } from '../lib/types'
-import type { Meal } from '../lib/mealdb'
+import type { Idea } from '../lib/ideas'
+import { BADGES, recipeBadges, type Badge } from '../lib/badges'
+import IdeaBadges from './IdeaBadges'
 import OnlineSearch from './OnlineSearch'
 
 type Props = {
@@ -9,13 +11,15 @@ type Props = {
   onAdd: () => void
   onBackup: () => void
   onToggleFavorite: (id: string) => void
-  onPickOnline: (meal: Meal) => void
+  onPickOnline: (idea: Idea) => void
 }
 
 export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleFavorite, onPickOnline }: Props) {
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState<string | null>(null)
   const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const [badge, setBadge] = useState<Badge | null>(null)
+  const presentBadges = useMemo(() => BADGES.filter((b) => recipes.some((r) => recipeBadges(r).includes(b))), [recipes])
 
   const allTags = useMemo(() => [...new Set(recipes.flatMap((r) => r.tags))].sort(), [recipes])
 
@@ -24,6 +28,7 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
     return recipes
       .filter((r) => !favoritesOnly || r.favorite)
       .filter((r) => !tag || r.tags.includes(tag))
+      .filter((r) => !badge || recipeBadges(r).includes(badge))
       .filter(
         (r) =>
           !q ||
@@ -32,15 +37,15 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
           r.ingredients.some((i) => i.toLowerCase().includes(q))
       )
       .sort((a, b) => a.title.localeCompare(b.title))
-  }, [recipes, query, tag, favoritesOnly])
+  }, [recipes, query, tag, favoritesOnly, badge])
 
   return (
     <div className="screen with-tabs">
       <header className="bar">
         <h1>Recipes</h1>
         <div className="bar-actions">
-          <button className="ghost" onClick={onBackup} aria-label="Backup">
-            Backup
+          <button className="ghost" onClick={onBackup} aria-label="Settings">
+            Settings
           </button>
           <button className="primary" onClick={onAdd}>
             + Add
@@ -56,11 +61,16 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
         onChange={(e) => setQuery(e.target.value)}
       />
 
-      {(allTags.length > 0 || recipes.some((r) => r.favorite)) && (
+      {(allTags.length > 0 || presentBadges.length > 0 || recipes.some((r) => r.favorite)) && (
         <div className="chips">
           <button className={`chip ${favoritesOnly ? 'on' : ''}`} onClick={() => setFavoritesOnly((f) => !f)}>
             ★ Favourites
           </button>
+          {presentBadges.map((b) => (
+            <button key={b} className={`chip ${badge === b ? 'on' : ''}`} onClick={() => setBadge(badge === b ? null : b)}>
+              {b}
+            </button>
+          ))}
           {allTags.map((t) => (
             <button key={t} className={`chip ${tag === t ? 'on' : ''}`} onClick={() => setTag(tag === t ? null : t)}>
               {t}
@@ -83,7 +93,7 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
         <ul className="cards">
           {shown.map((r) => (
             <li key={r.id} className="card" onClick={() => onOpen(r.id)}>
-              {r.imageUrl && <img className="thumb" src={`${r.imageUrl}/small`} alt="" loading="lazy" />}
+              {r.imageUrl && <img className="thumb" src={r.imageUrl} alt="" loading="lazy" />}
               <div className="card-main">
                 <span className="card-title">{r.title}</span>
                 <span className="muted small">
@@ -95,6 +105,7 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
+                <IdeaBadges badges={recipeBadges(r)} />
               </div>
               <button
                 className={`star ${r.favorite ? 'on' : ''}`}

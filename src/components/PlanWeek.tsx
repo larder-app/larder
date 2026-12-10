@@ -1,15 +1,20 @@
 import { useState } from 'react'
-import { ADVENTURE, DIETS, EFFORT, MOODS, defaultAnswers, suggestMeals, type Diet, type Meal, type WeekAnswers } from '../lib/mealdb'
+import { ADVENTURE, DIETS, EFFORT, GOALS, MOODS, TIMES, defaultAnswers, type Diet, type WeekAnswers } from '../lib/mealdb'
+import { suggestIdeas, usingSpoonacular, type Idea } from '../lib/ideas'
+import IdeaBadges from './IdeaBadges'
+import { Attribution } from './OnlineSearch'
 import { MEALS, type Meal as MealPeriod, type PlanEntry } from '../lib/types'
 import { dayName, shortDate, todayKey, weekDays, weekLabel } from '../lib/dates'
 
-export type Assignment = { meal: Meal; date: string; period: MealPeriod }
+export type Assignment = { idea: Idea; date: string; period: MealPeriod }
 
 type Props = {
   week: string
   plan: PlanEntry[]
   haveIds: Set<string>
-  onDone: (picks: Assignment[]) => void
+  /** Saves the picks; rejects with a message if the full recipes couldn't be loaded. */
+  onDone: (picks: Assignment[]) => Promise<void>
+  onOpenSettings: () => void
   onCancel: () => void
 }
 
@@ -36,7 +41,7 @@ function loadAnswers(defaultDinners: number): WeekAnswers {
 }
 
 /** "Plan my week": a few questions, then recipe ideas to pick from, then which day each goes on. */
-export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Props) {
+export default function PlanWeek({ week, plan, haveIds, onDone, onCancel, onOpenSettings }: Props) {
   const days = weekDays(week)
   // Days from today on that have no dinner yet (all of them for a future week).
   const freeDays = days.filter((d) => d >= todayKey() && !plan.some((e) => e.date === d && e.meal === 'dinner'))
@@ -45,7 +50,9 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
   const [useUpText, setUseUpText] = useState(answers.useUp.join(', '))
   const [hidden, setHidden] = useState<string[]>(loadHidden)
   const [step, setStep] = useState<'questions' | 'pick' | 'days'>('questions')
-  const [ideas, setIdeas] = useState<Meal[]>([])
+  const [ideas, setIdeas] = useState<Idea[]>([])
+  const [page, setPage] = useState(0)
+  const spoon = usingSpoonacular()
   const [picked, setPicked] = useState<string[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -62,15 +69,18 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
     setLoading(true)
     setError(null)
     try {
-      const base = [...haveIds, ...hidden.map((id) => `mealdb-${id}`)]
-      const skip = new Set([...base, ...ideas.map((m) => `mealdb-${m.id}`)])
+      // Hidden ids from before Spoonacular were stored without a prefix.
+      const base = [...haveIds, ...hidden.map((id) => (id.includes('-') ? id : `mealdb-${id}`))]
+      const skip = new Set([...base, ...(append ? ideas.map((m) => m.id) : [])])
       const count = Math.min(14, Math.max(6, final.dinners * 2))
-      const found = await suggestMeals(final, count, append ? skip : new Set(base))
+      const nextPage = append ? page + 1 : 0
+      setPage(nextPage)
+      const found = await suggestIdeas(final, count, skip, nextPage)
       if (!found.length) {
         setError(
           append
-            ? 'No more recipes match your answers. Go back and loosen one, like effort or how adventurous.'
-            : 'No recipes matched. Go back and loosen an answer, like effort, how adventurous, or what you avoid.'
+            ? 'No more recipes match your answers. Go back and loosen one, like time, goals or how adventurous.'
+            : 'No recipes matched. Go back and loosen an answer, like time, goals, how adventurous, or what you avoid.'
         )
       } else if (!append && found.length < final.dinners) {
         setError(`Only ${found.length} recipes matched your answers. Loosen one if you'd like more to choose from.`)
@@ -104,6 +114,7 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
       next[id] = assign[id] ?? { date, period: 'dinner' }
     })
     setAssign(next)
+    setError(null)
     setStep('days')
   }
 
@@ -124,6 +135,15 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
 
       {step === 'questions' && (
         <>
+          {!spoon && (
+            <p className="notice small">
+              You're using the small free recipe list. Add your free Spoonacular key in{' '}
+              <button className="link-btn" onClick={onOpenSettings}>
+                Settings
+              </button>{' '}
+              for many more recipes, cooking times and nutrition goals.
+            </p>
+          )}
           <section className="question">
             <h2>How many dinners do you want to cook?</h2>
             <div className="stepper big">
@@ -175,14 +195,49 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
             </div>
             <p className="muted small">
               {answers.adventure === 'Familiar'
-                ? 'American, British, Italian and Mexican dishes.'
+                ? spoon
+                  ? 'American, Southern, Italian, Mexican and Mediterranean dishes.'
+                  : 'American, British, Italian and Mexican dishes.'
                 : answers.adventure === 'Some new things'
-                  ? 'Adds Chinese, Indian, Japanese, Thai, Greek, Spanish and French.'
+                  ? 'Adds Chinese, Indian, Japanese, Thai, Korean, Greek, French and more.'
                   : 'Dishes from all over the world.'}{' '}
               Picking a cuisine above overrides this.
             </p>
           </section>
 
+          {spoon && (
+            <>
+              <section className="question">
+                <h2>Most time to cook?</h2>
+                <div className="chips wrap">
+                  {TIMES.map((t) => (
+                    <button key={t} className={`chip ${answers.time === t ? 'on' : ''}`} onClick={() => set({ time: t })}>
+                      {t === 'Any' ? 'Any' : `${t} min`}
+                    </button>
+                  ))}
+                </div>
+              </section>
+              <section className="question">
+                <h2>Any nutrition goals?</h2>
+                <div className="chips wrap">
+                  {GOALS.map((g) => (
+                    <button
+                      key={g}
+                      className={`chip ${answers.goals.includes(g) ? 'on' : ''}`}
+                      onClick={() =>
+                        set({ goals: answers.goals.includes(g) ? answers.goals.filter((x) => x !== g) : [...answers.goals, g] })
+                      }
+                    >
+                      {g}
+                    </button>
+                  ))}
+                </div>
+                <p className="muted small">Per serving: high protein is 30g or more, low carb is 20g or less, low calorie is 500 or less.</p>
+              </section>
+            </>
+          )}
+
+          {!spoon && (
           <section className="question">
             <h2>How much effort?</h2>
             <div className="chips wrap">
@@ -194,6 +249,7 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
             </div>
             <p className="muted small">Easy means fewer ingredients and short instructions.</p>
           </section>
+          )}
 
           <section className="question">
             <h2>Anything you want to use up?</h2>
@@ -222,7 +278,7 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
           <ul className="ideas">
             {ideas.map((m) => (
               <li key={m.id} className={`idea ${picked.includes(m.id) ? 'on' : ''}`} onClick={() => togglePick(m.id)}>
-                <img src={`${m.imageUrl}/medium`} alt="" loading="lazy" />
+                <img src={m.imageUrl} alt="" loading="lazy" />
                 {picked.includes(m.id) && <span className="idea-check">✓</span>}
                 <button
                   className="idea-hide"
@@ -234,10 +290,12 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
                   Not for me
                 </button>
                 <span className="idea-title">{m.title}</span>
-                <span className="muted small">{[m.area, m.category].filter((t) => t && t !== 'Unknown').join(' · ')}</span>
+                <span className="muted small">{m.subtitle}</span>
+                <IdeaBadges badges={m.badges} />
               </li>
             ))}
           </ul>
+          {spoon && <Attribution />}
           <button className="ghost block" disabled={loading} onClick={() => fetchIdeas(true)}>
             {loading ? 'Finding more…' : '↻ Show me more ideas'}
           </button>
@@ -255,7 +313,7 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
           <ul className="cards">
             {chosen.map((m) => (
               <li key={m.id} className="card assign">
-                <img className="thumb" src={`${m.imageUrl}/small`} alt="" />
+                <img className="thumb" src={m.imageUrl} alt="" />
                 <div className="card-main">
                   <span className="card-title">{m.title}</span>
                   <div className="row selects">
@@ -286,11 +344,22 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
               </li>
             ))}
           </ul>
+          {error && <p className="notice">{error}</p>}
           <button
             className="primary block"
-            onClick={() => onDone(chosen.map((meal) => ({ meal, date: assign[meal.id].date, period: assign[meal.id].period })))}
+            disabled={loading}
+            onClick={async () => {
+              setLoading(true)
+              setError(null)
+              try {
+                await onDone(chosen.map((idea) => ({ idea, date: assign[idea.id].date, period: assign[idea.id].period })))
+              } catch (e) {
+                setError((e as Error).message)
+                setLoading(false)
+              }
+            }}
           >
-            Add to my plan
+            {loading ? 'Saving recipes…' : 'Add to my plan'}
           </button>
           <p className="muted small center">The recipes are saved to your recipe box too.</p>
         </>

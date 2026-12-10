@@ -3,7 +3,9 @@ import type { Meal, Recipe } from '../lib/types'
 import { dayName, shortDate } from '../lib/dates'
 import MealChips from './MealChips'
 import OnlineSearch from './OnlineSearch'
-import type { Meal as OnlineMeal } from '../lib/mealdb'
+import type { Idea } from '../lib/ideas'
+import IdeaBadges from './IdeaBadges'
+import { recipeBadges } from '../lib/badges'
 
 type Props = {
   date: string
@@ -11,7 +13,7 @@ type Props = {
   onPick: (meal: Meal, choice: { recipeId: string } | { note: string }) => void
   onCancel: () => void
   onNewRecipe: () => void
-  onPickOnline: (meal: Meal, online: OnlineMeal) => void
+  onPickOnline: (meal: Meal, idea: Idea) => void
 }
 
 const QUICK_NOTES = ['Leftovers', 'Eat out', 'Takeaway']
@@ -65,7 +67,7 @@ export default function AddToDay({ date, recipes, onPick, onCancel, onNewRecipe,
         <ul className="cards">
           {shown.map((r) => (
             <li key={r.id} className="card" onClick={() => onPick(meal, { recipeId: r.id })}>
-              {r.imageUrl && <img className="thumb" src={`${r.imageUrl}/small`} alt="" loading="lazy" />}
+              {r.imageUrl && <img className="thumb" src={r.imageUrl} alt="" loading="lazy" />}
               <div className="card-main">
                 <span className="card-title">
                   {r.favorite && <span className="fav-dot">★ </span>}
@@ -76,6 +78,7 @@ export default function AddToDay({ date, recipes, onPick, onCancel, onNewRecipe,
                     {[r.minutes ? `${r.minutes} min` : null, ...r.tags.slice(0, 3)].filter(Boolean).join(' · ')}
                   </span>
                 )}
+                <IdeaBadges badges={recipeBadges(r)} />
               </div>
               <span className="plus">+</span>
             </li>

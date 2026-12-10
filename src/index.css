@@ -316,3 +316,39 @@ select {
   color: #fff;
 }
 .sticky-action button:disabled { opacity: 1; background: #9fb3a8; }
+
+/* Nutrition and time badges */
+.badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  white-space: nowrap;
+}
+.badge-high-protein { background: #fde7d9; color: #a4461b; }
+.badge-low-carb { background: #e3ecfb; color: #2d5bb0; }
+.badge-low-calorie { background: #f3e5f5; color: #7b3c8f; }
+@media (prefers-color-scheme: dark) {
+  .badge-high-protein { background: #4a2a1a; color: #f4a77c; }
+  .badge-low-carb { background: #1d2b45; color: #9ab9f2; }
+  .badge-low-calorie { background: #3a2342; color: #d7a6e6; }
+}
+.idea .badges { padding: 2px 8px 0; }
+.nutrition { margin: 0; }
+.flash {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  top: calc(env(safe-area-inset-top) + 12px);
+  z-index: 10;
+  background: var(--text);
+  color: var(--bg);
+  padding: 12px 14px;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+}
+.link-btn { background: none; padding: 0; min-height: 0; color: var(--accent); font-weight: 600; text-decoration: underline; }
+.key-row { display: flex; gap: 8px; }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { mergeData, parseData } from '../lib/store'
+import { getKey, setKey, testKey } from '../lib/spoonacular'
 import type { LarderData } from '../lib/types'
 
 type Props = {
@@ -11,6 +12,28 @@ type Props = {
 export default function Backup({ data, onReplace, onBack }: Props) {
   const fileInput = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [key, setKeyText] = useState(getKey())
+  const [keyStatus, setKeyStatus] = useState<string | null>(getKey() ? 'Key saved.' : null)
+  const [checking, setChecking] = useState(false)
+
+  const saveKey = async () => {
+    const before = getKey()
+    setKey(key)
+    if (!key.trim()) {
+      setKeyStatus('Key removed. Larder will use the small free recipe list.')
+      return
+    }
+    setChecking(true)
+    try {
+      await testKey()
+      setKeyStatus('✓ Key works. Plan my week and search now use Spoonacular.')
+    } catch (e) {
+      setKey(before)
+      setKeyStatus((e as Error).message)
+    } finally {
+      setChecking(false)
+    }
+  }
 
   const exportFile = async () => {
     const stamp = new Date().toISOString().slice(0, 10)
@@ -52,10 +75,40 @@ export default function Backup({ data, onReplace, onBack }: Props) {
         <button className="ghost" onClick={onBack}>
           ‹ Back
         </button>
-        <h1 className="bar-title">Backup</h1>
+        <h1 className="bar-title">Settings</h1>
         <span />
       </header>
 
+      <h2>Recipe library</h2>
+      <p className="small">
+        Paste your free{' '}
+        <a href="https://spoonacular.com/food-api/console" target="_blank" rel="noreferrer">
+          Spoonacular
+        </a>{' '}
+        key to get many more recipes, cooking times and nutrition. It's saved on this phone only.
+      </p>
+      <form
+        className="key-row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          saveKey()
+        }}
+      >
+        <input
+          placeholder="Spoonacular API key"
+          value={key}
+          onChange={(e) => setKeyText(e.target.value)}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+        <button className="primary" type="submit" disabled={checking}>
+          {checking ? 'Checking…' : 'Save'}
+        </button>
+      </form>
+      {keyStatus && <p className="notice small">{keyStatus}</p>}
+
+      <h2>Backup</h2>
       <p>
         Your recipes, meal plan, shopping list and pantry are saved on this phone only. Save a backup file now and then, for example to iCloud Drive, so you
         can restore them on a new phone.

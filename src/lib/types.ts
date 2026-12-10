@@ -1,3 +1,5 @@
+export type Nutrition = { calories: number; protein: number; carbs: number; fat: number }
+
 export type Recipe = {
   id: string
   title: string
@@ -11,6 +13,8 @@ export type Recipe = {
   sourceUrl: string
   /** Photo, for recipes found online. Empty for your own. */
   imageUrl: string
+  /** Per serving, for recipes from Spoonacular. null when unknown. */
+  nutrition: Nutrition | null
   notes: string
   favorite: boolean
   createdAt: number

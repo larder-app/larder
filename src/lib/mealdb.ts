@@ -86,6 +86,7 @@ export function mealToRecipe(meal: Meal): Recipe {
     steps: meal.steps,
     sourceUrl: meal.sourceUrl,
     imageUrl: meal.imageUrl,
+    nutrition: null,
     notes: '',
     favorite: false,
     createdAt: now,
@@ -140,8 +141,16 @@ const SOME_NEW = [...FAMILIAR, 'Chinese', 'Indian', 'Japanese', 'Thai', 'Greek',
 export const EFFORT = ['Easy', 'Normal', "Don't mind"] as const
 export type Effort = (typeof EFFORT)[number]
 
+export const TIMES = ['15', '30', '45', 'Any'] as const
+export type Time = (typeof TIMES)[number]
+export const GOALS = ['High protein', 'Low carb', 'Low calorie'] as const
+
 export type WeekAnswers = {
   dinners: number
+  /** Most minutes to cook (Spoonacular only). */
+  time: Time
+  /** Nutrition goals (Spoonacular only). */
+  goals: string[]
   diet: Diet
   moods: string[]
   adventure: Adventure
@@ -153,6 +162,8 @@ export type WeekAnswers = {
 
 export const defaultAnswers = (dinners: number): WeekAnswers => ({
   dinners,
+  time: 'Any',
+  goals: [],
   diet: 'Anything',
   moods: [],
   adventure: 'Familiar',

@@ -12,7 +12,7 @@ import AddRecipeToPlan from './components/AddRecipeToPlan'
 import Tabs, { type Tab } from './components/Tabs'
 import ShoppingList from './components/ShoppingList'
 import PlanWeek from './components/PlanWeek'
-import { mealToRecipe, recipeIdFor, type Meal as OnlineMeal } from './lib/mealdb'
+import { toRecipes, type Idea } from './lib/ideas'
 import Pantry from './components/Pantry'
 
 type Screen =
@@ -77,13 +77,23 @@ export default function App() {
     if (r) upsert({ ...r, favorite: !r.favorite, updatedAt: Date.now() })
   }
 
+  const [flash, setFlash] = useState<string | null>(null)
+  useEffect(() => {
+    if (!flash) return
+    const t = setTimeout(() => setFlash(null), 5000)
+    return () => clearTimeout(t)
+  }, [flash])
+
   /** Save recipes found online to the box (keeping any edits if one is already there). */
-  const importMeal = (meals: OnlineMeal[]) =>
-    setData((d) => {
-      const have = new Set(d.recipes.map((r) => r.id))
-      const fresh = meals.filter((m) => !have.has(recipeIdFor(m))).map(mealToRecipe)
-      return fresh.length ? { ...d, recipes: [...fresh, ...d.recipes] } : d
-    })
+  const importIdeas = async (ideas: Idea[]) => {
+    const have = new Set(data.recipes.map((r) => r.id))
+    const fresh = await toRecipes(ideas.filter((i) => !have.has(i.id)))
+    if (fresh.length)
+      setData((d) => {
+        const ids = new Set(d.recipes.map((r) => r.id))
+        return { ...d, recipes: [...fresh.filter((r) => !ids.has(r.id)), ...d.recipes] }
+      })
+  }
 
   const addToPlan = (date: string, meal: Meal, choice: { recipeId: string } | { note: string }) => {
     const entry: PlanEntry = {
@@ -182,10 +192,14 @@ export default function App() {
               addToPlan(screen.date, meal, choice)
               setScreen(home)
             }}
-            onPickOnline={(meal, online) => {
-              importMeal([online])
-              addToPlan(screen.date, meal, { recipeId: recipeIdFor(online) })
-              setScreen(home)
+            onPickOnline={async (meal, idea) => {
+              try {
+                await importIdeas([idea])
+                addToPlan(screen.date, meal, { recipeId: idea.id })
+                setScreen(home)
+              } catch (e) {
+                setFlash((e as Error).message)
+              }
             }}
           />
         )
@@ -247,9 +261,10 @@ export default function App() {
             plan={data.plan}
             haveIds={new Set(data.recipes.map((r) => r.id))}
             onCancel={() => setScreen(home)}
-            onDone={(picks) => {
-              importMeal(picks.map((p) => p.meal))
-              for (const p of picks) addToPlan(p.date, p.period, { recipeId: recipeIdFor(p.meal) })
+            onOpenSettings={() => setScreen({ name: 'backup' })}
+            onDone={async (picks) => {
+              await importIdeas(picks.map((p) => p.idea))
+              for (const p of picks) addToPlan(p.date, p.period, { recipeId: p.idea.id })
               setScreen(home)
             }}
           />
@@ -297,9 +312,13 @@ export default function App() {
           onAdd={() => setScreen({ name: 'edit', id: null })}
           onBackup={() => setScreen({ name: 'backup' })}
           onToggleFavorite={toggleFavorite}
-          onPickOnline={(online) => {
-            importMeal([online])
-            setScreen({ name: 'view', id: recipeIdFor(online) })
+          onPickOnline={async (idea) => {
+            try {
+              await importIdeas([idea])
+              setScreen({ name: 'view', id: idea.id })
+            } catch (e) {
+              setFlash((e as Error).message)
+            }
           }}
         />
         <Tabs current="recipes" onChange={goTab} />
@@ -307,5 +326,14 @@ export default function App() {
     )
   })()
 
-  return page
+  return (
+    <>
+      {page}
+      {flash && (
+        <div className="flash" role="alert" onClick={() => setFlash(null)}>
+          {flash}
+        </div>
+      )}
+    </>
+  )
 }
