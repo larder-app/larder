@@ -11,11 +11,12 @@ type Props = {
   onOpenRecipe: (id: string) => void
   onRemove: (entryId: string) => void
   onRepeatLastWeek: () => void
+  onPlanWeek: () => void
 }
 
 const mealOrder = (e: PlanEntry) => MEALS.indexOf(e.meal)
 
-export default function WeekPlan({ week, plan, recipes, onWeekChange, onAdd, onOpenRecipe, onRemove, onRepeatLastWeek }: Props) {
+export default function WeekPlan({ week, plan, recipes, onWeekChange, onAdd, onOpenRecipe, onRemove, onRepeatLastWeek, onPlanWeek }: Props) {
   const days = weekDays(week)
   const today = todayKey()
   const inWeek = plan.filter((e) => e.date >= days[0] && e.date <= days[6])
@@ -33,6 +34,10 @@ export default function WeekPlan({ week, plan, recipes, onWeekChange, onAdd, onO
         onChange={onWeekChange}
         subtitle={recipeCount === 0 ? 'Nothing planned yet' : `${recipeCount} ${recipeCount === 1 ? 'meal' : 'meals'} planned`}
       />
+
+      <button className="primary block plan-week-btn" onClick={onPlanWeek}>
+        ✨ Plan my week
+      </button>
 
       {inWeek.length === 0 && lastWeekCount > 0 && (
         <button className="ghost block" onClick={onRepeatLastWeek}>

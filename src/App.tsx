@@ -11,6 +11,8 @@ import AddToDay from './components/AddToDay'
 import AddRecipeToPlan from './components/AddRecipeToPlan'
 import Tabs, { type Tab } from './components/Tabs'
 import ShoppingList from './components/ShoppingList'
+import PlanWeek from './components/PlanWeek'
+import { mealToRecipe, recipeIdFor, type Meal as OnlineMeal } from './lib/mealdb'
 import Pantry from './components/Pantry'
 
 type Screen =
@@ -18,6 +20,7 @@ type Screen =
   | { name: 'plan' }
   | { name: 'shop' }
   | { name: 'pantry' }
+  | { name: 'planWeek' }
   | { name: 'view'; id: string }
   | { name: 'edit'; id: string | null }
   | { name: 'backup' }
@@ -73,6 +76,14 @@ export default function App() {
     const r = byId.get(id)
     if (r) upsert({ ...r, favorite: !r.favorite, updatedAt: Date.now() })
   }
+
+  /** Save recipes found online to the box (keeping any edits if one is already there). */
+  const importMeal = (meals: OnlineMeal[]) =>
+    setData((d) => {
+      const have = new Set(d.recipes.map((r) => r.id))
+      const fresh = meals.filter((m) => !have.has(recipeIdFor(m))).map(mealToRecipe)
+      return fresh.length ? { ...d, recipes: [...fresh, ...d.recipes] } : d
+    })
 
   const addToPlan = (date: string, meal: Meal, choice: { recipeId: string } | { note: string }) => {
     const entry: PlanEntry = {
@@ -171,6 +182,11 @@ export default function App() {
               addToPlan(screen.date, meal, choice)
               setScreen(home)
             }}
+            onPickOnline={(meal, online) => {
+              importMeal([online])
+              addToPlan(screen.date, meal, { recipeId: recipeIdFor(online) })
+              setScreen(home)
+            }}
           />
         )
       case 'addRecipeToPlan': {
@@ -224,6 +240,20 @@ export default function App() {
             <Tabs current="shop" onChange={goTab} />
           </>
         )
+      case 'planWeek':
+        return (
+          <PlanWeek
+            week={week}
+            plan={data.plan}
+            haveIds={new Set(data.recipes.map((r) => r.id))}
+            onCancel={() => setScreen(home)}
+            onDone={(picks) => {
+              importMeal(picks.map((p) => p.meal))
+              for (const p of picks) addToPlan(p.date, p.period, { recipeId: recipeIdFor(p.meal) })
+              setScreen(home)
+            }}
+          />
+        )
       case 'pantry':
         return (
           <>
@@ -253,6 +283,7 @@ export default function App() {
               onOpenRecipe={(id) => setScreen({ name: 'view', id })}
               onRemove={removeFromPlan}
               onRepeatLastWeek={repeatLastWeek}
+              onPlanWeek={() => setScreen({ name: 'planWeek' })}
             />
             <Tabs current="plan" onChange={goTab} />
           </>
@@ -266,6 +297,10 @@ export default function App() {
           onAdd={() => setScreen({ name: 'edit', id: null })}
           onBackup={() => setScreen({ name: 'backup' })}
           onToggleFavorite={toggleFavorite}
+          onPickOnline={(online) => {
+            importMeal([online])
+            setScreen({ name: 'view', id: recipeIdFor(online) })
+          }}
         />
         <Tabs current="recipes" onChange={goTab} />
       </>

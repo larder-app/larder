@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import type { Meal, Recipe } from '../lib/types'
 import { dayName, shortDate } from '../lib/dates'
 import MealChips from './MealChips'
+import OnlineSearch from './OnlineSearch'
+import type { Meal as OnlineMeal } from '../lib/mealdb'
 
 type Props = {
   date: string
@@ -9,12 +11,13 @@ type Props = {
   onPick: (meal: Meal, choice: { recipeId: string } | { note: string }) => void
   onCancel: () => void
   onNewRecipe: () => void
+  onPickOnline: (meal: Meal, online: OnlineMeal) => void
 }
 
 const QUICK_NOTES = ['Leftovers', 'Eat out', 'Takeaway']
 
 /** Pick what to eat on one day: a recipe from the box, or a quick note. */
-export default function AddToDay({ date, recipes, onPick, onCancel, onNewRecipe }: Props) {
+export default function AddToDay({ date, recipes, onPick, onCancel, onNewRecipe, onPickOnline }: Props) {
   const [meal, setMeal] = useState<Meal>('dinner')
   const [query, setQuery] = useState('')
   const [note, setNote] = useState('')
@@ -43,24 +46,26 @@ export default function AddToDay({ date, recipes, onPick, onCancel, onNewRecipe 
       <input
         className="search"
         type="search"
-        placeholder="Search your recipes"
+        placeholder="Search, e.g. spaghetti"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
 
+      {recipes.length > 0 && <h2>Your recipes</h2>}
       {recipes.length === 0 ? (
         <div className="empty">
-          <p>Your recipe box is empty.</p>
-          <button className="primary" onClick={onNewRecipe}>
-            Add a recipe
+          <p>Your recipe box is empty. Search above to find recipes online, or</p>
+          <button className="ghost" onClick={onNewRecipe}>
+            Write your own recipe
           </button>
         </div>
       ) : shown.length === 0 ? (
-        <p className="muted center">Nothing matches.</p>
+        <p className="muted small">None of your recipes match.</p>
       ) : (
         <ul className="cards">
           {shown.map((r) => (
             <li key={r.id} className="card" onClick={() => onPick(meal, { recipeId: r.id })}>
+              {r.imageUrl && <img className="thumb" src={`${r.imageUrl}/small`} alt="" loading="lazy" />}
               <div className="card-main">
                 <span className="card-title">
                   {r.favorite && <span className="fav-dot">★ </span>}
@@ -77,6 +82,13 @@ export default function AddToDay({ date, recipes, onPick, onCancel, onNewRecipe 
           ))}
         </ul>
       )}
+
+      <OnlineSearch
+        query={query}
+        haveIds={new Set(recipes.map((r) => r.id))}
+        onPick={(m) => onPickOnline(meal, m)}
+      />
+      {query.trim().length < 3 && <p className="muted small">Type 3 or more letters to also search for new recipes online.</p>}
 
       <h2>Or just a note</h2>
       <div className="chips">

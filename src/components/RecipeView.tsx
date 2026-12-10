@@ -36,6 +36,7 @@ export default function RecipeView({ recipe: r, backLabel, onBack, onEdit, onTog
         </div>
       </header>
 
+      {r.imageUrl && <img className="hero" src={r.imageUrl} alt="" />}
       <h1 className="recipe-title">{r.title}</h1>
       <p className="muted">
         {[r.minutes ? `${r.minutes} min` : null, r.servings ? `Serves ${r.servings}` : null].filter(Boolean).join(' · ')}

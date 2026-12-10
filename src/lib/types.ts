@@ -9,6 +9,8 @@ export type Recipe = {
   /** One step per line. */
   steps: string[]
   sourceUrl: string
+  /** Photo, for recipes found online. Empty for your own. */
+  imageUrl: string
   notes: string
   favorite: boolean
   createdAt: number

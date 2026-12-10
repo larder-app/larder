@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { Recipe } from '../lib/types'
+import type { Meal } from '../lib/mealdb'
+import OnlineSearch from './OnlineSearch'
 
 type Props = {
   recipes: Recipe[]
@@ -7,9 +9,10 @@ type Props = {
   onAdd: () => void
   onBackup: () => void
   onToggleFavorite: (id: string) => void
+  onPickOnline: (meal: Meal) => void
 }
 
-export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleFavorite }: Props) {
+export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleFavorite, onPickOnline }: Props) {
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState<string | null>(null)
   const [favoritesOnly, setFavoritesOnly] = useState(false)
@@ -48,7 +51,7 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
       <input
         className="search"
         type="search"
-        placeholder="Search recipes or ingredients"
+        placeholder="Search your recipes or find new ones"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
@@ -66,20 +69,21 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
         </div>
       )}
 
-      {recipes.length === 0 ? (
+      {recipes.length === 0 && !query.trim() ? (
         <div className="empty">
           <p>No recipes yet.</p>
-          <p>Add the meals you cook most often. They'll be the building blocks of your weekly plan.</p>
+          <p>Search above to find recipes online (try "lasagne"), or add your own.</p>
           <button className="primary" onClick={onAdd}>
-            Add your first recipe
+            Write your own recipe
           </button>
         </div>
       ) : shown.length === 0 ? (
-        <p className="muted center">Nothing matches.</p>
+        <p className="muted small">None of your recipes match.</p>
       ) : (
         <ul className="cards">
           {shown.map((r) => (
             <li key={r.id} className="card" onClick={() => onOpen(r.id)}>
+              {r.imageUrl && <img className="thumb" src={`${r.imageUrl}/small`} alt="" loading="lazy" />}
               <div className="card-main">
                 <span className="card-title">{r.title}</span>
                 <span className="muted small">
@@ -106,6 +110,7 @@ export default function RecipeList({ recipes, onOpen, onAdd, onBackup, onToggleF
           ))}
         </ul>
       )}
+      <OnlineSearch query={query} haveIds={new Set(recipes.map((r) => r.id))} onPick={onPickOnline} />
     </div>
   )
 }
