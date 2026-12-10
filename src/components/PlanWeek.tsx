@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DIETS, MOODS, suggestMeals, type Diet, type Meal, type WeekAnswers } from '../lib/mealdb'
+import { ADVENTURE, DIETS, EFFORT, MOODS, defaultAnswers, suggestMeals, type Diet, type Meal, type WeekAnswers } from '../lib/mealdb'
 import { MEALS, type Meal as MealPeriod, type PlanEntry } from '../lib/types'
 import { dayName, shortDate, todayKey, weekDays, weekLabel } from '../lib/dates'
 
@@ -14,15 +14,25 @@ type Props = {
 }
 
 const ANSWERS_KEY = 'larder:weekAnswers'
+const HIDDEN_KEY = 'larder:hiddenMeals'
+
+const loadHidden = (): string[] => {
+  try {
+    const v = JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? '[]')
+    return Array.isArray(v) ? v : []
+  } catch {
+    return []
+  }
+}
 
 function loadAnswers(defaultDinners: number): WeekAnswers {
   try {
     const saved = JSON.parse(localStorage.getItem(ANSWERS_KEY) ?? 'null') as WeekAnswers | null
-    if (saved && DIETS.includes(saved.diet)) return { ...saved, dinners: defaultDinners }
+    if (saved && DIETS.includes(saved.diet)) return { ...defaultAnswers(defaultDinners), ...saved, dinners: defaultDinners }
   } catch {
     /* ignore */
   }
-  return { dinners: defaultDinners, diet: 'Anything', moods: [], avoid: [] }
+  return defaultAnswers(defaultDinners)
 }
 
 /** "Plan my week": a few questions, then recipe ideas to pick from, then which day each goes on. */
@@ -32,6 +42,8 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
   const freeDays = days.filter((d) => d >= todayKey() && !plan.some((e) => e.date === d && e.meal === 'dinner'))
   const [answers, setAnswers] = useState<WeekAnswers>(() => loadAnswers(Math.max(1, freeDays.length)))
   const [avoidText, setAvoidText] = useState(answers.avoid.join(', '))
+  const [useUpText, setUseUpText] = useState(answers.useUp.join(', '))
+  const [hidden, setHidden] = useState<string[]>(loadHidden)
   const [step, setStep] = useState<'questions' | 'pick' | 'days'>('questions')
   const [ideas, setIdeas] = useState<Meal[]>([])
   const [picked, setPicked] = useState<string[]>([])
@@ -44,15 +56,25 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
     set({ moods: answers.moods.includes(m) ? answers.moods.filter((x) => x !== m) : [...answers.moods, m] })
 
   const fetchIdeas = async (append: boolean) => {
-    const final = { ...answers, avoid: avoidText.split(',').map((a) => a.trim()).filter(Boolean) }
+    const list = (t: string) => t.split(',').map((a) => a.trim()).filter(Boolean)
+    const final = { ...answers, avoid: list(avoidText), useUp: list(useUpText) }
     localStorage.setItem(ANSWERS_KEY, JSON.stringify(final))
     setLoading(true)
     setError(null)
     try {
-      const skip = new Set([...haveIds, ...ideas.map((m) => `mealdb-${m.id}`)])
+      const base = [...haveIds, ...hidden.map((id) => `mealdb-${id}`)]
+      const skip = new Set([...base, ...ideas.map((m) => `mealdb-${m.id}`)])
       const count = Math.min(14, Math.max(6, final.dinners * 2))
-      const found = await suggestMeals(final, count, append ? skip : haveIds)
-      if (!found.length && !append) setError('No recipes matched. Try choosing fewer things, or a different diet.')
+      const found = await suggestMeals(final, count, append ? skip : new Set(base))
+      if (!found.length) {
+        setError(
+          append
+            ? 'No more recipes match your answers. Go back and loosen one, like effort or how adventurous.'
+            : 'No recipes matched. Go back and loosen an answer, like effort, how adventurous, or what you avoid.'
+        )
+      } else if (!append && found.length < final.dinners) {
+        setError(`Only ${found.length} recipes matched your answers. Loosen one if you'd like more to choose from.`)
+      }
       setIdeas((prev) => (append ? [...prev, ...found] : found))
       if (!append) setPicked([])
       setStep('pick')
@@ -61,6 +83,14 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
     } finally {
       setLoading(false)
     }
+  }
+
+  const hide = (id: string) => {
+    const next = [...hidden, id]
+    setHidden(next)
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify(next))
+    setIdeas((list) => list.filter((m) => m.id !== id))
+    setPicked((p) => p.filter((x) => x !== id))
   }
 
   const togglePick = (id: string) =>
@@ -135,6 +165,42 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
           </section>
 
           <section className="question">
+            <h2>How adventurous?</h2>
+            <div className="chips wrap">
+              {ADVENTURE.map((a) => (
+                <button key={a} className={`chip ${answers.adventure === a ? 'on' : ''}`} onClick={() => set({ adventure: a })}>
+                  {a}
+                </button>
+              ))}
+            </div>
+            <p className="muted small">
+              {answers.adventure === 'Familiar'
+                ? 'American, British, Italian and Mexican dishes.'
+                : answers.adventure === 'Some new things'
+                  ? 'Adds Chinese, Indian, Japanese, Thai, Greek, Spanish and French.'
+                  : 'Dishes from all over the world.'}{' '}
+              Picking a cuisine above overrides this.
+            </p>
+          </section>
+
+          <section className="question">
+            <h2>How much effort?</h2>
+            <div className="chips wrap">
+              {EFFORT.map((e) => (
+                <button key={e} className={`chip ${answers.effort === e ? 'on' : ''}`} onClick={() => set({ effort: e })}>
+                  {e}
+                </button>
+              ))}
+            </div>
+            <p className="muted small">Easy means fewer ingredients and short instructions.</p>
+          </section>
+
+          <section className="question">
+            <h2>Anything you want to use up?</h2>
+            <input placeholder="e.g. chicken breast, broccoli" value={useUpText} onChange={(e) => setUseUpText(e.target.value)} />
+          </section>
+
+          <section className="question">
             <h2>Anything to avoid?</h2>
             <input placeholder="e.g. mushrooms, olives" value={avoidText} onChange={(e) => setAvoidText(e.target.value)} />
           </section>
@@ -151,12 +217,22 @@ export default function PlanWeek({ week, plan, haveIds, onDone, onCancel }: Prop
           <p className="muted">
             Tap the ones you'd like to cook. <strong>{picked.length}</strong> of {answers.dinners} picked.
           </p>
+          <p className="muted small">Tap "Not for me" and that recipe won't be suggested again.</p>
           {error && <p className="notice">{error}</p>}
           <ul className="ideas">
             {ideas.map((m) => (
               <li key={m.id} className={`idea ${picked.includes(m.id) ? 'on' : ''}`} onClick={() => togglePick(m.id)}>
                 <img src={`${m.imageUrl}/medium`} alt="" loading="lazy" />
                 {picked.includes(m.id) && <span className="idea-check">✓</span>}
+                <button
+                  className="idea-hide"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    hide(m.id)
+                  }}
+                >
+                  Not for me
+                </button>
                 <span className="idea-title">{m.title}</span>
                 <span className="muted small">{[m.area, m.category].filter((t) => t && t !== 'Unknown').join(' · ')}</span>
               </li>
