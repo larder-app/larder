@@ -1,9 +1,9 @@
-import { MEALS, type LarderData, type Meal, type PlanEntry, type Recipe } from './types'
+import { MEALS, type LarderData, type Meal, type PlanEntry, type Recipe, type Shopping } from './types'
 import { isDateKey } from './dates'
 
 const KEY = 'larder:data'
 
-export const emptyData = (): LarderData => ({ version: 2, recipes: [], plan: [] })
+export const emptyData = (): LarderData => ({ version: 3, recipes: [], plan: [], shopping: { checked: {}, extras: [] } })
 
 export function load(): LarderData {
   try {
@@ -73,7 +73,21 @@ export function parseData(input: unknown): LarderData {
     }))
     // Older backups (recipes only) simply have no plan. Drop slots pointing at recipes we don't have.
     .filter((e) => (e.recipeId ? recipeIds.has(e.recipeId) : e.note.trim() !== ''))
-  return { version: 2, recipes, plan }
+  return { version: 3, recipes, plan, shopping: parseShopping((input as { shopping?: unknown }).shopping) }
+}
+
+function parseShopping(input: unknown): Shopping {
+  const s = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const checked: Record<string, string[]> = {}
+  if (s.checked && typeof s.checked === 'object') {
+    for (const [week, keys] of Object.entries(s.checked as Record<string, unknown>)) {
+      if (isDateKey(week)) checked[week] = strList(keys)
+    }
+  }
+  const extras = (Array.isArray(s.extras) ? s.extras : [])
+    .filter((e): e is Record<string, unknown> => !!e && typeof e === 'object' && str(e.text).trim() !== '')
+    .map((e) => ({ id: str(e.id) || newId(), text: str(e.text).trim(), checked: e.checked === true, updatedAt: num(e.updatedAt) ?? Date.now() }))
+  return { checked, extras }
 }
 
 /** Merge a backup into existing data. Same id: the newer edit wins. */
@@ -88,7 +102,21 @@ export function mergeData(current: LarderData, incoming: LarderData): LarderData
     const existing = planById.get(e.id)
     if (!existing || e.updatedAt > existing.updatedAt) planById.set(e.id, e)
   }
-  return { version: 2, recipes: [...byId.values()], plan: [...planById.values()] }
+  const checked = { ...current.shopping.checked }
+  for (const [week, keys] of Object.entries(incoming.shopping.checked)) {
+    checked[week] = [...new Set([...(checked[week] ?? []), ...keys])]
+  }
+  const extrasById = new Map(current.shopping.extras.map((e) => [e.id, e]))
+  for (const e of incoming.shopping.extras) {
+    const existing = extrasById.get(e.id)
+    if (!existing || e.updatedAt > existing.updatedAt) extrasById.set(e.id, e)
+  }
+  return {
+    version: 3,
+    recipes: [...byId.values()],
+    plan: [...planById.values()],
+    shopping: { checked, extras: [...extrasById.values()] },
+  }
 }
 
 export function newId(): string {

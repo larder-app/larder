@@ -211,3 +211,31 @@ button.link { background: transparent; color: var(--text); font-weight: 600; pad
 .remove { background: transparent; color: var(--muted); font-size: 22px; padding: 4px 10px; min-height: 36px; }
 .plus { color: var(--accent); font-size: 24px; font-weight: 600; padding: 0 8px; }
 .fav-dot { color: var(--star); }
+
+/* Shopping list */
+.items { list-style: none; padding: 0; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; }
+.item + .item { border-top: 1px solid var(--line); }
+.tick {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+}
+.item.done .tick { background: var(--accent); border-color: var(--accent); }
+.item.done .item-name { color: var(--muted); text-decoration: line-through; }
+.item-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.item-name { font-size: 16px; font-weight: 600; }
+.item-amount { font-weight: 400; color: var(--accent); margin-left: 4px; }
+.meals-box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 2px 8px 2px 14px; }
+.meals-toggle { display: flex; justify-content: space-between; padding: 8px 0; color: var(--text); }
+.meals-toggle span:last-child { color: var(--accent); font-size: 15px; }
+.stepper { display: flex; align-items: center; gap: 4px; }
+.stepper span { min-width: 20px; text-align: center; font-weight: 600; }
+.stepper button { background: var(--accent-soft); color: var(--accent); min-height: 32px; width: 32px; padding: 0; font-size: 18px; }

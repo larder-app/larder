@@ -1,5 +1,6 @@
 import { MEALS, type PlanEntry, type Recipe } from '../lib/types'
-import { addDays, dayName, shortDate, todayKey, weekDays, weekLabel } from '../lib/dates'
+import { addDays, dayName, shortDate, todayKey, weekDays } from '../lib/dates'
+import WeekNav from './WeekNav'
 
 type Props = {
   week: string
@@ -27,20 +28,11 @@ export default function WeekPlan({ week, plan, recipes, onWeekChange, onAdd, onO
         <h1>Plan</h1>
       </header>
 
-      <div className="week-nav">
-        <button className="ghost" onClick={() => onWeekChange(addDays(week, -7))} aria-label="Previous week">
-          ‹
-        </button>
-        <div className="center">
-          <div className="week-title">{weekLabel(week)}</div>
-          <div className="muted small">
-            {recipeCount === 0 ? 'Nothing planned yet' : `${recipeCount} ${recipeCount === 1 ? 'meal' : 'meals'} planned`}
-          </div>
-        </div>
-        <button className="ghost" onClick={() => onWeekChange(addDays(week, 7))} aria-label="Next week">
-          ›
-        </button>
-      </div>
+      <WeekNav
+        week={week}
+        onChange={onWeekChange}
+        subtitle={recipeCount === 0 ? 'Nothing planned yet' : `${recipeCount} ${recipeCount === 1 ? 'meal' : 'meals'} planned`}
+      />
 
       {inWeek.length === 0 && lastWeekCount > 0 && (
         <button className="ghost block" onClick={onRepeatLastWeek}>

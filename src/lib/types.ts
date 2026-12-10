@@ -31,8 +31,18 @@ export type PlanEntry = {
   updatedAt: number
 }
 
+/** Something on the shopping list that isn't from a recipe, like "toilet roll". */
+export type ExtraItem = { id: string; text: string; checked: boolean; updatedAt: number }
+
+export type Shopping = {
+  /** Ticked grocery items, by week ("YYYY-MM-DD" of the Monday) → item keys. */
+  checked: Record<string, string[]>
+  extras: ExtraItem[]
+}
+
 export type LarderData = {
-  version: 2
+  version: 3
   recipes: Recipe[]
   plan: PlanEntry[]
+  shopping: Shopping
 }

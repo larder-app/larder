@@ -9,12 +9,13 @@ import Backup from './components/Backup'
 import WeekPlan from './components/WeekPlan'
 import AddToDay from './components/AddToDay'
 import AddRecipeToPlan from './components/AddRecipeToPlan'
-import Tabs from './components/Tabs'
+import Tabs, { type Tab } from './components/Tabs'
+import ShoppingList from './components/ShoppingList'
 
-type Tab = 'plan' | 'recipes'
 type Screen =
   | { name: 'list' }
   | { name: 'plan' }
+  | { name: 'shop' }
   | { name: 'view'; id: string }
   | { name: 'edit'; id: string | null }
   | { name: 'backup' }
@@ -25,8 +26,12 @@ const TAB_KEY = 'larder:tab'
 
 export default function App() {
   const [data, setData] = useState<LarderData>(load)
-  const [tab, setTab] = useState<Tab>(() => (localStorage.getItem(TAB_KEY) === 'recipes' ? 'recipes' : 'plan'))
-  const [screen, setScreen] = useState<Screen>(() => (tab === 'plan' ? { name: 'plan' } : { name: 'list' }))
+  const [tab, setTab] = useState<Tab>(() => {
+    const saved = localStorage.getItem(TAB_KEY)
+    return saved === 'recipes' || saved === 'shop' ? saved : 'plan'
+  })
+  const homeFor = (t: Tab): Screen => (t === 'plan' ? { name: 'plan' } : t === 'shop' ? { name: 'shop' } : { name: 'list' })
+  const [screen, setScreen] = useState<Screen>(() => homeFor(tab))
   const [week, setWeek] = useState(() => weekStart(todayKey()))
 
   useEffect(() => {
@@ -43,10 +48,10 @@ export default function App() {
   }, [screen])
 
   const byId = useMemo(() => new Map(data.recipes.map((r) => [r.id, r])), [data])
-  const home: Screen = tab === 'plan' ? { name: 'plan' } : { name: 'list' }
+  const home = homeFor(tab)
   const goTab = (t: Tab) => {
     setTab(t)
-    setScreen(t === 'plan' ? { name: 'plan' } : { name: 'list' })
+    setScreen(homeFor(t))
   }
 
   const upsert = (recipe: Recipe) =>
@@ -90,6 +95,21 @@ export default function App() {
       return { ...d, plan: [...d.plan, ...copies] }
     })
 
+  const setShopping = (f: (s: LarderData['shopping']) => LarderData['shopping']) =>
+    setData((d) => ({ ...d, shopping: f(d.shopping) }))
+
+  const toggleItem = (key: string) =>
+    setShopping((s) => {
+      const keys = s.checked[week] ?? []
+      return { ...s, checked: { ...s.checked, [week]: keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key] } }
+    })
+
+  const setServings = (entryId: string, servings: number) =>
+    setData((d) => ({
+      ...d,
+      plan: d.plan.map((e) => (e.id === entryId ? { ...e, servings, updatedAt: Date.now() } : e)),
+    }))
+
   const entryTitle = (e: PlanEntry) => (e.recipeId ? (byId.get(e.recipeId)?.title ?? 'Recipe removed') : e.note)
 
   const page = (() => {
@@ -100,7 +120,7 @@ export default function App() {
         return (
           <RecipeView
             recipe={recipe}
-            backLabel={tab === 'plan' ? 'Plan' : 'Recipes'}
+            backLabel={tab === 'plan' ? 'Plan' : tab === 'shop' ? 'Shop' : 'Recipes'}
             onBack={() => setScreen(home)}
             onEdit={() => setScreen({ name: 'edit', id: recipe.id })}
             onToggleFavorite={() => toggleFavorite(recipe.id)}
@@ -161,6 +181,34 @@ export default function App() {
           />
         )
       }
+      case 'shop':
+        return (
+          <>
+            <ShoppingList
+              week={week}
+              plan={data.plan}
+              recipes={byId}
+              shopping={data.shopping}
+              onWeekChange={setWeek}
+              onToggleItem={toggleItem}
+              onAddExtra={(text) =>
+                setShopping((s) => ({ ...s, extras: [...s.extras, { id: newId(), text, checked: false, updatedAt: Date.now() }] }))
+              }
+              onToggleExtra={(id) =>
+                setShopping((s) => ({
+                  ...s,
+                  extras: s.extras.map((e) => (e.id === id ? { ...e, checked: !e.checked, updatedAt: Date.now() } : e)),
+                }))
+              }
+              onClearTicked={() =>
+                setShopping((s) => ({ checked: { ...s.checked, [week]: [] }, extras: s.extras.filter((e) => !e.checked) }))
+              }
+              onServings={setServings}
+              onGoToPlan={() => goTab('plan')}
+            />
+            <Tabs current="shop" onChange={goTab} />
+          </>
+        )
       case 'plan':
         return (
           <>

@@ -57,7 +57,7 @@ export default function Backup({ data, onReplace, onBack }: Props) {
       </header>
 
       <p>
-        Your recipes and meal plan are saved on this phone only. Save a backup file now and then, for example to iCloud Drive, so you
+        Your recipes, meal plan and shopping list are saved on this phone only. Save a backup file now and then, for example to iCloud Drive, so you
         can restore them on a new phone.
       </p>
       <p className="muted small">
